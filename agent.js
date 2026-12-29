@@ -2,6 +2,7 @@
 // The agent makes plans; the brain keeps its reflexes: air, fights, food.
 const { Vec3 } = require('vec3')
 const commands = require('./commands')
+const { Builder } = require('./build')
 const { KNOWN, PREY, RAW_MEAT, sleep } = require('./skills')
 
 const LANDMARKS = {
@@ -17,8 +18,6 @@ const LANDMARKS = {
   chest: /^(chest|barrel)$/,
   bed: /_bed$/
 }
-const FACES = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].map(f => new Vec3(...f))
-const FREE = /^(air|cave_air|water|short_grass|snow|leaf_litter)$/
 const xyz = p => { const f = p.floored(); return [f.x, f.y, f.z] }
 
 // ---------- arguments ----------
@@ -26,7 +25,7 @@ function word (v, what) {
   if (typeof v !== 'string' || !/^[a-z0-9_]{1,64}$/.test(v)) throw new Error(`${what} must look like oak_log`)
   return v
 }
-function count (v, max = 64) {
+function count (v, max = 640) {
   if (v === undefined) return 1
   if (!Number.isInteger(v) || v < 1 || v > max) throw new Error(`count must be a whole number from 1 to ${max}`)
   return v
@@ -119,7 +118,10 @@ const ACTIONS = {
     const item = word(args.item, 'item')
     const n = count(args.count)
     if (!KNOWN.includes(item)) throw new Error(`can only get: ${KNOWN.join(', ')}. Try craft for the rest`)
-    return [`getting ${item}`, () => s.obtain(item, n)]
+    return [`getting ${item}`, async () => {
+      s.keep = item // building stone is not junk
+      await s.obtain(item, n)
+    }]
   },
   craft ({ bot, s }, args) {
     const item = word(args.item, 'item')
@@ -153,45 +155,24 @@ const ACTIONS = {
     return ['eating', () => s.eat()]
   },
   attack ({ bot, s }, args) {
-    const mob = word(args.mob, 'mob')
-    const find = () => bot.nearestEntity(e => e.type !== 'player' && e.name === mob && e.position.distanceTo(bot.entity.position) < 24)
-    const target = find()
-    if (!target) throw new Error(`no ${mob} within 24 blocks`)
-    return [`attacking ${mob}`, async () => {
+    const who = String(args.target)
+    const target = bot.nearestEntity(e => (e.type === 'player' ? e.username : e.name) === who &&
+      e.position.distanceTo(bot.entity.position) < 24)
+    if (!target) throw new Error(`no ${who} within 24 blocks`)
+    return [`attacking ${who}`, async () => {
       if (!target.isValid) return
-      if (!await s.fight(target)) throw new Error(`${mob} is still alive: too far away or health is low`)
+      if (!await s.fight(target)) throw new Error(`${who} is still alive: too far away or health is low`)
       await s.pickup(target.position.clone())
     }]
   },
-  dig ({ bot, s }, args) {
-    const p = point(args)
-    return [`digging ${p.x} ${p.y} ${p.z}`, async () => {
-      if (s.nearHome(p, 14)) throw new Error('too close to home, the house stays in one piece')
-      if (bot.entity.position.distanceTo(p) > 4) await s.near(p, 3, 120000)
-      const block = bot.blockAt(p)
-      if (!block || /air$/.test(block.name)) return
-      if (!block.diggable) throw new Error(`cannot dig ${block.name}`)
-      if (s.moves.blocksCantBreak.has(block.type)) throw new Error(`${block.name} looks like somebody's build`)
-      if (s.nearLava(p)) throw new Error('there is lava right behind it')
-      await s.dig(block)
-      await s.pickup(p)
-    }]
+  build ({ s }, args) {
+    const builder = new Builder(s, args.parts)
+    return [`building, ${builder.plan.size} blocks`, () => builder.run()]
   },
-  place ({ bot, s }, args) {
+  dig ({ s }, args) {
     const p = point(args)
-    const item = word(args.item, 'item')
-    return [`placing ${item}`, async () => {
-      if (bot.blockAt(p)?.name === item) return
-      if (s.nearHome(p, 14)) throw new Error('too close to home, no redecorating')
-      if (!s.count(item)) throw new Error(`no ${item} in the inventory`)
-      if (bot.entity.position.distanceTo(p) > 4) await s.near(p, 3, 120000)
-      const now = bot.blockAt(p)
-      if (!now || !FREE.test(now.name)) throw new Error(`the spot is taken by ${now?.name || 'the unknown'}`)
-      const face = FACES.find(f => bot.blockAt(p.plus(f))?.boundingBox === 'block')
-      if (!face) throw new Error('nothing to attach the block to')
-      await s.guard(bot.equip(s.items(item)[0], 'hand'))
-      await s.guard(bot.placeBlock(bot.blockAt(p.plus(face)), face.scaled(-1)), 8000)
-    }]
+    const builder = new Builder(s, [{ item: 'air', from: [p.x, p.y, p.z] }])
+    return [`digging ${p.x} ${p.y} ${p.z}`, () => builder.run()]
   },
   equip ({ bot, s }, args) {
     const item = word(args.item, 'item')

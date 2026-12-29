@@ -50,6 +50,7 @@ HELP = [
     "goto <x> <y> <z>    walk to coordinates       deposit        take loot to the home chest",
     "home                save the nearest bed      say <text>     write to the game chat",
     "watch               see through its eyes      watch outside  camera next to the bot",
+    "/<command>          any server command as the bot's player: /tp, /give, /time set day",
     "help                this list                 exit           close the panel, bot keeps playing",
     "PgUp/PgDn scroll the log, Up/Down recall commands",
 ]
@@ -101,9 +102,9 @@ COMMANDS = ("start shutdown status inv stop go get drop come follow goto deposit
 
 
 def execute(cmd):
-    cmd = cmd.lstrip("/!")
+    cmd = cmd.lstrip("!")
     word = cmd.split(" ")[0].lower()
-    if word not in COMMANDS:
+    if word not in COMMANDS and not cmd.startswith("/"):
         close = difflib.get_close_matches(word, COMMANDS, 1)
         return f"unknown command, did you mean: {close[0]}" if close else "unknown command, type: help"
     if cmd == "start":

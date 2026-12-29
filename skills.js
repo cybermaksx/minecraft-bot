@@ -23,6 +23,8 @@ const matches = (name, want) => GROUPS[want] ? GROUPS[want].test(name) : name ==
 const GATHER = {
   log: { blocks: GROUPS.log, tier: 0 },
   stone: { blocks: /^(stone|cobblestone|deepslate|cobbled_deepslate)$/, tier: 1 },
+  dirt: { blocks: /^(dirt|grass_block)$/, tier: 0, exposed: true },
+  sand: { blocks: /^sand$/, tier: 0, exposed: true },
   coal: { blocks: /^(deepslate_)?coal_ore$/, tier: 1, exposed: true, y: 45 },
   raw_iron: { blocks: /^(deepslate_)?iron_ore$/, tier: 2, exposed: true, y: 16 },
   raw_gold: { blocks: /^(deepslate_)?gold_ore$/, tier: 3, exposed: true, y: -16 },
@@ -82,8 +84,9 @@ class Skills {
       }
     }
     // Never expose lava or touch anything near home
-    m.exclusionAreasBreak.push(b => this.nearLava(b.position) || this.nearHome(b.position, 14) ? 100 : 0)
-    m.exclusionAreasPlace.push(b => this.nearHome(b.position, 14) ? 100 : 0)
+    this.building = null // the plan while building: walls are not a shortcut, scaffolding is fine
+    m.exclusionAreasBreak.push(b => this.nearLava(b.position) || this.nearHome(b.position, 14) || this.building?.has(b.position.toString()) ? 100 : 0)
+    m.exclusionAreasPlace.push(b => (this.building ? this.building.has(b.position.toString()) : this.nearHome(b.position, 14)) ? 100 : 0)
     // Wooden doors are passable for the pathfinder; useDoors opens them
     const getBlock = m.getBlock.bind(m)
     m.getBlock = (pos, dx, dy, dz) => {
@@ -275,7 +278,7 @@ class Skills {
     if (this.bot.inventory.emptySlotCount() > 5) return
     const seen = {}
     for (const i of this.bot.inventory.items()) {
-      if (!JUNK.test(i.name)) continue
+      if (!JUNK.test(i.name) || (this.keep && matches(i.name, this.keep))) continue
       seen[i.name] = (seen[i.name] || 0) + 1
       // Keep one stack of stone for tools and bridges
       if (/^cobble/.test(i.name) && seen[i.name] === 1) continue
@@ -519,9 +522,19 @@ class Skills {
     const recipe = this.bot.recipesFor(id, null, 1, table)[0]
     if (!recipe) throw new Error(`no recipe or materials for ${name}`)
     await this.pause()
+    this.untidy = true
     await this.guard(this.bot.craft(recipe, 1, table || undefined), 15000)
+    this.untidy = false
     this.log(`crafted ${name}`)
     await this.wait(200)
+  }
+
+  // An interrupted craft leaves ingredients in the grid. Closing the inventory returns them
+  async tidyUp () {
+    await this.wait(600)
+    this.bot._client.write('close_window', { windowId: 0 })
+    await this.wait(300)
+    this.untidy = false
   }
 
   // Find a crafting table/furnace nearby or place one
@@ -851,4 +864,4 @@ class Skills {
 
 const KNOWN = [...Object.keys(GATHER), ...Object.keys(SMELT), 'planks', 'wool', ...Object.keys(RECIPES)]
 
-module.exports = { KNOWN, Skills, Aborted, PREY, RAW_MEAT, sleep, rand }
+module.exports = { KNOWN, matches, Skills, Aborted, PREY, RAW_MEAT, sleep, rand }

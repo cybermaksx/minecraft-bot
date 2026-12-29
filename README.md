@@ -118,6 +118,7 @@ a panel is too much gaming.
 | `goto <x> <y> <z>` | walk there |
 | `deposit` | carry the loot to the home chest |
 | `home` | "this bed is my bed now" |
+| `/<command>` | any server command, as the bot's player: `/tp`, `/give`, `/time set day`. Whether it works depends on its rights |
 | `say <text>` | talk in chat, pretend you're there |
 | `exit` | close the panel, the bot keeps grinding |
 
@@ -152,7 +153,7 @@ flowchart LR
 | `look`, `wait` | see everything around, wait for the current job |
 | `get`, `craft`, `hunt`, `cook`, `eat` | the economy |
 | `go_to`, `go_home`, `follow`, `shelter` | going places, or refusing to |
-| `dig`, `place` | one block at a time, like an artist |
+| `build`, `dig` | a house in one call / a hole in one call |
 | `attack`, `equip`, `drop`, `deposit`, `chat` | everything else |
 | `cancel`, `release` | stop / give the bot its own dream back |
 
@@ -160,8 +161,12 @@ The AI thinks in seconds and a creeper explodes in 1.5, so the bot keeps its ref
 fights and runs away on its own, then returns to the job. If the agent says nothing for five minutes,
 the bot assumes it was unplugged and goes back to mining.
 
-What the AI cannot do: attack players, run server commands, dig or build within 14 blocks of home, or break
-chests, doors and other things people build with those tools. It does read the game chat, though, and strangers can
+`build` takes a whole house at once: floor, walls, roof, door. The bot says what materials are missing, builds
+from the ground up and takes its scaffolding away. Yes, it may build and dig at your home. You wanted a roommate.
+
+It may also attack players, if you ask it to. Check what your server thinks about that; ours is an anarchy.
+
+What the AI cannot do: run server commands, or break chests and beds. It does read the game chat, though, and strangers can
 write there, so don't give it other powerful tools in the same session. `stop` in the panel overrules the AI until you type `go`.
 
 ## Spectator sport
@@ -199,6 +204,7 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 - `viewer.js`: the window you stare at instead of playing
 - `stats.js`: remembers every death. Never forgives
 - `panel.py`: where you yell at it
+- `build.js`: lays bricks
 - `agent.js`, `mcp_server.py`: where an AI yells at it, politely, in JSON
 - `play.sh`: turns it on
 

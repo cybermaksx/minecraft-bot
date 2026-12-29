@@ -144,6 +144,7 @@ class Brain {
       this.current = task.name
       this.reflex = !!task.reflex
       try {
+        if (this.s.untidy && !task.reflex) await this.s.tidyUp()
         await task.run()
       } catch (e) {
         if (!(e instanceof Aborted)) {

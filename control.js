@@ -29,7 +29,13 @@ function listen ({ state, shutdown, log, recent }) {
           if (action) out = await agent.handle({ bot, brain, recent, log }, action, args || {})
           else if (cmd === ':status') out = { status: commands.status(bot, brain) }
           else if (/^watch( outside)?$/.test(cmd)) out = await viewer.watch(bot, cmd !== 'watch outside')
-          else if (cmd === 'shutdown') {
+          else if (/^\/\S/.test(cmd)) {
+            // A server command, straight from the human. Arguments may hold a password, keep them out of the log
+            if (!bot?.entity) throw new Error('the bot is not in the game yet')
+            log(`panel> ${cmd.split(/\s/)[0]} …`)
+            bot.chat(cmd)
+            out = { reply: 'sent to the server, the answer is in the log' }
+          } else if (cmd === 'shutdown') {
             out = { reply: 'shutting down' }
             setTimeout(shutdown, 100)
           } else {
