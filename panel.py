@@ -7,9 +7,12 @@
 """
 import argparse
 import curses
+import difflib
 import json
 import math
+import os
 import random
+import shutil
 import socket
 import subprocess
 import sys
@@ -82,14 +85,33 @@ def start_bot():
     return "starting, this takes a few seconds"
 
 
+def open_viewer(url):
+    """Prefer a Chromium-based browser: privacy-focused ones often disable WebGL."""
+    if not os.environ.get("BROWSER"):
+        for name in ("brave", "brave-browser", "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
+            path = shutil.which(name)
+            if path:
+                subprocess.Popen([path, f"--app={url}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                return
+    webbrowser.open(url)
+
+
+COMMANDS = ("start shutdown status inv stop go get drop come follow goto deposit home say watch help exit").split()
+
+
 def execute(cmd):
     cmd = cmd.lstrip("/!")
+    word = cmd.split(" ")[0].lower()
+    if word not in COMMANDS:
+        close = difflib.get_close_matches(word, COMMANDS, 1)
+        return f"unknown command, did you mean: {close[0]}" if close else "unknown command, type: help"
     if cmd == "start":
         return start_bot()
     try:
         answer = request(cmd)
         if answer.get("url"):
-            webbrowser.open(answer["url"])
+            open_viewer(answer["url"])
         return answer.get("reply", "")
     except (OSError, ValueError):
         return "the bot is not running, type: start"

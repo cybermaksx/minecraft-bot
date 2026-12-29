@@ -141,6 +141,9 @@ Minecraft up to 1.21.4. For newer servers use ViaProxy with `VERSION=1.20.1`, as
 their older cousins, some mobs are missing, and there is no inventory or sound. The window is only
 reachable from your own computer.
 
+`watch` prefers Brave, Chromium or Chrome. LibreWolf turns WebGL off for privacy, so there you would be
+watching a very private nothing. Set the `BROWSER` environment variable to choose a browser yourself.
+
 The viewer is an optional dependency of about 370 MB, mostly textures. Skip it with
 `npm install --omit=optional` if you prefer to suffer in text.
 

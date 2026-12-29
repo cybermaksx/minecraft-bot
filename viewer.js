@@ -68,6 +68,7 @@ async function watch (bot, first) {
   current = bot
   if (!server) {
     const app = lib.express()
+    app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'watch.html')))
     app.use(lib.express.static(path.join(lib.root, 'public')))
     const http = require('http').createServer(app)
     lib.socketio(http).on('connection', socket => attach(lib, socket))
