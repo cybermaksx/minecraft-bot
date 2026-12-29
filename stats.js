@@ -1,0 +1,33 @@
+// Long-term memory: deaths, chest contents and the progress history for the panel charts.
+const fs = require('fs')
+const path = require('path')
+
+const FILE = path.join(__dirname, 'stats.json')
+const HISTORY = path.join(__dirname, 'progress.csv') // unix time, diamonds, iron, deaths
+
+let data = { deaths: 0, diamond: 0, iron: 0 }
+try { data = { ...data, ...JSON.parse(fs.readFileSync(FILE)) } } catch {}
+const save = () => fs.writeFileSync(FILE, JSON.stringify(data))
+
+module.exports = {
+  get: () => data,
+  died () {
+    data.deaths++
+    save()
+    return data.deaths
+  },
+  stored (diamond, iron) {
+    data.diamond = diamond
+    data.iron = iron
+    save()
+  },
+  // Once a minute write down everything we own: carried plus stored
+  record (status) {
+    setInterval(() => {
+      const s = status()
+      if (!s.online) return
+      const row = [Math.round(Date.now() / 1000), s.diamond + data.diamond, s.iron + data.iron, data.deaths]
+      fs.appendFile(HISTORY, row.join(',') + '\n', () => {})
+    }, 60000)
+  }
+}

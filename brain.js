@@ -6,9 +6,14 @@ const fs = require('fs')
 const path = require('path')
 const { Vec3 } = require('vec3')
 
+const stats = require('./stats')
+
 const HOME_FILE = path.join(__dirname, 'home.json')
 const WANTED = ['diamond', 'raw_iron']
-const TRIP = { diamond: 10, raw_iron: 64 } // carry loot home at this amount
+const TRIP = { diamond: 10, raw_iron: 32 } // carry loot home at this amount
+
+const EPITAPHS = ['skill issue', 'he died doing what he loved: grinding', 'press F', 'the vibes were off',
+  'it was lag, obviously', 'speedrunning the respawn screen', 'natural selection']
 
 const HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'skeleton', 'stray', 'bogged', 'parched',
   'spider', 'cave_spider', 'creeper', 'witch', 'slime', 'silverfish', 'pillager', 'vindicator', 'phantom', 'endermite'])
@@ -35,7 +40,8 @@ class Brain {
     bot.on('death', () => {
       this.deathPos = bot.entity.position.clone()
       this.deathAt = Date.now()
-      this.log(`died at ${this.deathPos.floored()}`)
+      const deaths = stats.died()
+      this.log(`died at ${this.deathPos.floored()}, death #${deaths}: ${EPITAPHS[deaths % EPITAPHS.length]}`)
       this.s.stations = []
       this.s.abort('death')
     })
@@ -66,6 +72,8 @@ class Brain {
 
   isNight () { const t = this.bot.time.timeOfDay; return t > 12600 && t < 23400 }
 
+  drowning () { return (this.bot.oxygenLevel ?? 20) < 10 }
+
   threat () {
     const me = this.bot.entity.position
     return this.bot.nearestEntity(e => {
@@ -87,7 +95,7 @@ class Brain {
   start () {
     this.watch = setInterval(() => {
       if (this.reflex || this.paused || !this.bot.entity || this.bot.health <= 0) return
-      if (this.threat()) this.s.abort('threat')
+      if (this.drowning() || this.threat()) this.s.abort('threat')
     }, 400)
     if (!this.s.home) this.setHome(12) || this.log('no bed nearby')
     this.loop()
@@ -134,6 +142,8 @@ class Brain {
     const { bot, s } = this
     if (this.paused) return { name: 'standing by', run: () => this.idle(2000) }
 
+    if (this.drowning()) return { name: 'drowning', reflex: true, run: () => this.s.surface() }
+
     const enemy = this.threat()
     if (enemy) return { name: `threat: ${enemy.name}`, reflex: true, run: () => this.defend(enemy) }
 
@@ -165,7 +175,7 @@ class Brain {
     if (s.home && overworld && !this.done) {
       const loot = s.loot()
       const some = loot.diamond + loot.raw_iron > 0
-      const geared = s.tier('pickaxe') >= 3 && s.hasArmor('boots')
+      const geared = s.tier('pickaxe') >= 3 && s.hasArmor('chestplate')
       const enough = loot.diamond >= TRIP.diamond || (geared && loot.raw_iron >= TRIP.raw_iron)
       const packed = geared && some && bot.inventory.emptySlotCount() < 4
       // Cross the surface only by day

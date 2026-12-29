@@ -1,5 +1,23 @@
 // Commands shared by the in-game chat (!command) and the control panel.
+const stats = require('./stats')
+
 const HELP = 'status | stop | go | come | follow <player> | goto <x> <y> <z> | get <item> [n] | drop <item> | deposit | inv | home | say <text>'
+
+// The road from punching trees to being rich. Dying sends you back to the start.
+function road ({ s, done }) {
+  const pick = s.tier('pickaxe')
+  const { diamond, iron } = stats.get()
+  return [
+    ['Wooden pickaxe', pick >= 1],
+    ['Stone pickaxe', pick >= 2],
+    ['Furnace', pick >= 3 || s.count('furnace') > 0 || s.stations.length > 0],
+    ['Iron pickaxe', pick >= 3],
+    ['Iron chestplate', s.hasArmor('chestplate')],
+    ['First diamond', s.count('diamond') + diamond > 0],
+    ['Loot in the chest', diamond + iron > 0],
+    ['Chest is full', !!done]
+  ]
+}
 
 function status (bot, brain) {
   if (!bot?.entity || !brain) return { online: false }
@@ -13,13 +31,15 @@ function status (bot, brain) {
     pos: [p.x, p.y, p.z],
     time: bot.time.timeOfDay,
     diamond: brain.s.count('diamond'),
-    iron: brain.s.count('raw_iron')
+    iron: brain.s.count('raw_iron') + brain.s.count('iron_ingot'),
+    stored: stats.get(),
+    road: road(brain)
   }
 }
 
 // user is the player who sent the command, or null for the panel. Returns the reply text.
 function run (bot, brain, line, user = null) {
-  const [cmd = '', ...args] = line.trim().split(/\s+/)
+  const [cmd = '', ...args] = line.trim().replace(/^[/!]/, '').split(/\s+/)
   const st = status(bot, brain)
   if (!st.online) return 'the bot is not in the game yet'
   const player = name => bot.players[name]?.entity

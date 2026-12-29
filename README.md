@@ -1,10 +1,14 @@
-# minecraft-bot
+# minecraft_vibegaming
 
 **Vibegaming**: like vibecoding, but you don't play the game either.
 
 You used to come home from work and mine diamonds. Now a Node.js process mines diamonds
 while you watch its logs in a terminal. This is called progress. You are basically
 middle management.
+
+![The control panel: log, bot status, road to riches, chest and progress charts](docs/panel.svg)
+
+*Demo data. The real chart is currently a very flat line, and we are proud of it.*
 
 ## What it does
 
@@ -18,13 +22,63 @@ One dream: **a chest at home full of diamonds and iron.** To get there it:
 - comes back for its stuff after dying
 - opens doors **and closes them behind itself**, which already beats most of your friends
 
+## How it works
+
+### The brain cell
+
+Every time it finishes something, or something starts biting it, the bot asks itself
+one question: "what is the most urgent problem in my life?"
+
+```mermaid
+flowchart TD
+    A(["What now?"]) --> B{"Running out of air?"}
+    B -- yes --> B1["Swim up. Regret everything"]
+    B -- no --> C{"Is something trying to kill me?"}
+    C -- "yes, and I'm healthy" --> C1["Fight"]
+    C -- "creeper, witch or low health" --> C2["Run. Heroically"]
+    C -- no --> D{"Did the human give an order?"}
+    D -- yes --> D1["Fine, whatever"]
+    D -- no --> E{"Hungry or hurt?"}
+    E -- yes --> E1["Snack break"]
+    E -- no --> F{"Night, and I'm outside?"}
+    F -- yes --> F1["Sit in a hole until morning"]
+    F -- no --> G{"Pockets full of loot?"}
+    G -- yes --> G1["Carry it to the chest at home"]
+    G -- no --> H{"Missing tools, armor or food?"}
+    H -- yes --> H1["Craft, smelt, hunt"]
+    H -- no --> I["Mine diamonds and iron"]
+    B1 & C1 & C2 & D1 & E1 & F1 & G1 & H1 & I --> A
+```
+
+### The road to riches
+
+```mermaid
+flowchart LR
+    T["Punch tree"] --> W["Wooden pickaxe"] --> S["Stone pickaxe"] --> F["Furnace"] --> P["Iron pickaxe"] --> C["Iron armor"] --> D["Diamonds"] --> H["Chest at home"]
+    H -- "not full yet" --> D
+    P & C & D -. "died, lol" .-> T
+```
+
+### Who talks to whom
+
+```mermaid
+flowchart LR
+    You(["You, supervising"]) --> Panel["panel.py"]
+    Panel -- "commands" --> Bot["bot.js"]
+    Bot -- "bot.log, progress.csv" --> Panel
+    Bot --> Brain["brain.js: decides"] --> Skills["skills.js: suffers"]
+    Skills --> Proxy["ViaProxy, only for new servers"] --> Server[("Minecraft server")]
+```
+
 ## Hall of fame
 
-| Cause of death | Lesson learned |
+| What happened | Lesson learned |
 | --- | --- |
 | Creeper, in a mine, carrying all the iron | added "do not hug creeper" |
 | Witch, far from home, looking for a snack | added "do not hug witch" |
-| Trapped in its own bedroom by a closed door | invented doors |
+| Drowned, mining iron at the bottom of a lake | invented breathing |
+| Cause unknown | he knew too much |
+| Not a death, just sad: trapped in its own bedroom by a closed door | invented doors |
 
 Diamonds in the chest at the time of writing: **0**. The vibes, however, are immaculate.
 
@@ -32,6 +86,8 @@ Diamonds in the chest at the time of writing: **0**. The vibes, however, are imm
 
 You need Node.js 22+, Python 3.9+ on Linux or macOS, and no self-respect as a gamer.
 
+    git clone https://github.com/cybermaksx/minecraft_vibegaming.git
+    cd minecraft_vibegaming
     npm install
     cp .env.example .env    # set HOST, PORT, BOT_USERNAME
     ./panel.py              # then type: start
@@ -42,7 +98,11 @@ check its checksum and let it do the translating.
 
 ## The vibegaming cockpit
 
-`./panel.py` shows a live log, a status bar and a command line. Closing it does not stop the bot.
+`./panel.py` shows a live log, the bot's health, the road to riches, how full the chest is, and charts
+of diamonds and iron over the last 24 hours. When a line goes down, somebody died.
+Make the window at least 90x30 to see it all, or run `./panel.py --demo` to see what success looks like.
+
+ Closing it does not stop the bot.
 The grind never stops. `./panel.py -c "status"` sends one command, for when even opening
 a panel is too much gaming.
 
@@ -77,6 +137,7 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 - `skills.js`: actually does it
 - `bot.js`: connects, chats, reconnects after being kicked. Persistent, like your ex
 - `commands.js`, `control.js`: how you yell at it
+- `stats.js`: remembers every death. Never forgives
 - `panel.py`: where you yell at it
 - `play.sh`: turns it on
 
@@ -88,6 +149,13 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 from its point of view, a very organized forest.
 
 **Why not just play the game?** Sir, this is a vibegaming repository.
+
+**How long until the chest is full?** It holds 1728 items. Somewhere between "many hours" and
+"the heat death of the universe", depending on creepers.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). It is short, like the bot's lifespan.
 
 ## License
 

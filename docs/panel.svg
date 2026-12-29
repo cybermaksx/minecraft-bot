@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1094 792" role="img" aria-label="The control panel with demo data: log, bot status, road to riches, chest and two charts">
+<rect width="100%" height="100%" rx="10" fill="#1a1a19"/><g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14" xml:space="preserve">
+<text x="24.4" y="24" textLength="109.6" fill="#5fd7d7" font-weight="bold">▞▚ VIBEGAMING</text>
+<text x="159.3" y="24" textLength="269.8" fill="#8a8a8a">creepers hate this one weird bot</text>
+<text x="968.6" y="24" textLength="92.7" fill="#d7af5f" font-weight="bold">◆ DEMO DATA</text>
+<text x="16.0" y="42" textLength="16.9" fill="#585858">╭─</text>
+<text x="41.3" y="42" textLength="25.3" fill="#e4e4e0" font-weight="bold">Log</text>
+<text x="75.0" y="42" textLength="674.4" fill="#585858">─────────────────────────────────────────────────────────────────────────────╮╭─</text>
+<text x="757.8" y="42" textLength="101.2" fill="#e4e4e0" font-weight="bold">Steve_Helper</text>
+<text x="867.4" y="42" textLength="202.3" fill="#585858">───────────────────────╮</text>
+<text x="16.0" y="60" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="60" textLength="396.2" fill="#5faf5f">[12:00:00] joined as Steve_Helper, version 26.1</text>
+<text x="724.1" y="60" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="60" textLength="84.3" fill="#e4e4e0" font-weight="bold">mining ore</text>
+<text x="1061.3" y="60" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="78" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="78" textLength="210.8" fill="#e4e4e0" font-weight="bold">[12:07:13] → iron pickaxe</text>
+<text x="724.1" y="78" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="78" textLength="50.6" fill="#e4e4e0">Health</text>
+<text x="808.4" y="78" textLength="143.3" fill="#5faf5f">━━━━━━━━━━━━━━━━━</text>
+<text x="951.7" y="78" textLength="25.3" fill="#585858">───</text>
+<text x="985.4" y="78" textLength="42.1" fill="#e4e4e0">17/20</text>
+<text x="1061.3" y="78" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="96" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="96" textLength="303.5" fill="#e4e4e0">[12:14:26] descending, level 24 → 16</text>
+<text x="724.1" y="96" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="96" textLength="33.7" fill="#e4e4e0">Food</text>
+<text x="808.4" y="96" textLength="118.0" fill="#5faf5f">━━━━━━━━━━━━━━</text>
+<text x="926.4" y="96" textLength="50.6" fill="#585858">──────</text>
+<text x="985.4" y="96" textLength="42.1" fill="#e4e4e0">14/20</text>
+<text x="1061.3" y="96" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="114" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="114" textLength="269.8" fill="#e4e4e0">[12:21:39] mining iron_ore (2/3)</text>
+<text x="724.1" y="114" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="114" textLength="16.9" fill="#e4e4e0">At</text>
+<text x="808.4" y="114" textLength="101.2" fill="#e4e4e0">128 -53 -340</text>
+<text x="1061.3" y="114" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="132" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="132" textLength="261.3" fill="#5faf5f">[12:28:52] crafted iron_pickaxe</text>
+<text x="724.1" y="132" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="132" textLength="33.7" fill="#e4e4e0">Time</text>
+<text x="808.4" y="132" textLength="75.9" fill="#e4e4e0">10:12 day</text>
+<text x="934.9" y="132" textLength="67.4" fill="#e4e4e0">Deaths 5</text>
+<text x="1061.3" y="132" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="150" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="150" textLength="236.0" fill="#ff5f5f">[12:35:05] → threat: creeper</text>
+<text x="724.1" y="150" textLength="345.6" fill="#585858">│╰──────────────────────────────────────╯</text>
+<text x="16.0" y="168" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="168" textLength="261.3" fill="#ff5f5f">[12:42:18] fleeing from creeper</text>
+<text x="724.1" y="168" textLength="25.3" fill="#585858">│╭─</text>
+<text x="757.8" y="168" textLength="151.7" fill="#e4e4e0" font-weight="bold">Road to riches 7/8</text>
+<text x="918.0" y="168" textLength="151.7" fill="#585858">─────────────────╮</text>
+<text x="16.0" y="186" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="186" textLength="531.1" fill="#ff5f5f">[12:49:31] died at (90, 14, -301), death #5: the vibes were off</text>
+<text x="724.1" y="186" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="186" textLength="8.4" fill="#5faf5f" font-weight="bold">✓</text>
+<text x="766.3" y="186" textLength="118.0" fill="#e4e4e0">Wooden pickaxe</text>
+<text x="1061.3" y="186" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="204" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="204" textLength="295.1" fill="#e4e4e0" font-weight="bold">[12:56:44] → returning for my items</text>
+<text x="724.1" y="204" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="204" textLength="8.4" fill="#5faf5f" font-weight="bold">✓</text>
+<text x="766.3" y="204" textLength="109.6" fill="#e4e4e0">Stone pickaxe</text>
+<text x="1061.3" y="204" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="222" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="222" textLength="311.9" fill="#e4e4e0" font-weight="bold">[13:03:57] → taking loot to the chest</text>
+<text x="724.1" y="222" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="222" textLength="8.4" fill="#5faf5f" font-weight="bold">✓</text>
+<text x="766.3" y="222" textLength="59.0" fill="#e4e4e0">Furnace</text>
+<text x="1061.3" y="222" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="240" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="240" textLength="337.2" fill="#5faf5f">[13:10:10] stored in chest: raw_iron ×32</text>
+<text x="724.1" y="240" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="240" textLength="8.4" fill="#5faf5f" font-weight="bold">✓</text>
+<text x="766.3" y="240" textLength="101.2" fill="#e4e4e0">Iron pickaxe</text>
+<text x="1061.3" y="240" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="258" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="258" textLength="328.8" fill="#5faf5f">[13:17:23] stored in chest: diamond ×10</text>
+<text x="724.1" y="258" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="258" textLength="8.4" fill="#5faf5f" font-weight="bold">✓</text>
+<text x="766.3" y="258" textLength="126.4" fill="#e4e4e0">Iron chestplate</text>
+<text x="1061.3" y="258" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="276" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="276" textLength="193.9" fill="#e4e4e0" font-weight="bold">[13:24:36] → mining ore</text>
+<text x="724.1" y="276" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="276" textLength="8.4" fill="#5faf5f" font-weight="bold">✓</text>
+<text x="766.3" y="276" textLength="109.6" fill="#e4e4e0">First diamond</text>
+<text x="1061.3" y="276" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="294" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="294" textLength="286.6" fill="#e4e4e0">[13:31:49] tunnelling at level -53</text>
+<text x="724.1" y="294" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="294" textLength="8.4" fill="#5faf5f" font-weight="bold">✓</text>
+<text x="766.3" y="294" textLength="143.3" fill="#e4e4e0">Loot in the chest</text>
+<text x="1061.3" y="294" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="312" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="312" textLength="539.5" fill="#e4e4e0">[13:38:02] mining deepslate_diamond_ore | diamond 4, raw_iron 19</text>
+<text x="724.1" y="312" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="312" textLength="8.4" fill="#5fd7d7" font-weight="bold">▸</text>
+<text x="766.3" y="312" textLength="109.6" fill="#e4e4e0" font-weight="bold">Chest is full</text>
+<text x="1061.3" y="312" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="330" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="330" textLength="269.8" fill="#d7af5f">[13:45:15] &lt;Alex&gt; are you a bot?</text>
+<text x="724.1" y="330" textLength="345.6" fill="#585858">│╰──────────────────────────────────────╯</text>
+<text x="16.0" y="348" textLength="8.4" fill="#585858">│</text>
+<text x="32.9" y="348" textLength="539.5" fill="#e4e4e0">[13:52:28] mining deepslate_diamond_ore | diamond 5, raw_iron 19</text>
+<text x="724.1" y="348" textLength="25.3" fill="#585858">│╭─</text>
+<text x="757.8" y="348" textLength="42.1" fill="#e4e4e0" font-weight="bold">Chest</text>
+<text x="808.4" y="348" textLength="261.3" fill="#585858">──────────────────────────────╮</text>
+<text x="16.0" y="366" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="366" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="366" textLength="25.3" fill="#5faf5f">━━━</text>
+<text x="774.7" y="366" textLength="210.8" fill="#585858">─────────────────────────</text>
+<text x="993.9" y="366" textLength="42.1" fill="#e4e4e0">10.2%</text>
+<text x="1061.3" y="366" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="384" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="384" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="384" textLength="143.3" fill="#e4e4e0">177 of 1728 items</text>
+<text x="1061.3" y="384" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="402" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="402" textLength="345.6" fill="#585858">│╰──────────────────────────────────────╯</text>
+<text x="16.0" y="420" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="420" textLength="25.3" fill="#585858">│╭─</text>
+<text x="757.8" y="420" textLength="67.4" fill="#e4e4e0" font-weight="bold">Diamonds</text>
+<text x="833.7" y="420" textLength="151.7" fill="#585858">──────────────────</text>
+<text x="993.9" y="420" textLength="50.6" fill="#e4e4e0" font-weight="bold">now 28</text>
+<text x="1052.9" y="420" textLength="16.9" fill="#585858">─╮</text>
+<text x="16.0" y="438" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="438" textLength="16.9" fill="#585858">││</text>
+<text x="757.8" y="438" textLength="16.9" fill="#8a8a8a">28</text>
+<text x="1002.3" y="438" textLength="42.1" fill="#5f87d7">⡤⠤⠖⠚⠉</text>
+<text x="1061.3" y="438" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="456" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="456" textLength="16.9" fill="#585858">││</text>
+<text x="977.0" y="456" textLength="33.7" fill="#5f87d7">⢀⣰⠋⠁</text>
+<text x="1061.3" y="456" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="474" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="474" textLength="16.9" fill="#585858">││</text>
+<text x="968.6" y="474" textLength="16.9" fill="#5f87d7">⢠⠼</text>
+<text x="1061.3" y="474" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="492" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="492" textLength="16.9" fill="#585858">││</text>
+<text x="926.4" y="492" textLength="50.6" fill="#5f87d7">⡏⣧⠤⠤⠴⠚</text>
+<text x="1061.3" y="492" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="510" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="510" textLength="16.9" fill="#585858">││</text>
+<text x="859.0" y="510" textLength="75.9" fill="#5f87d7">⢀⣸⠉⠉⠉⠉⠉⠉⠁</text>
+<text x="1061.3" y="510" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="528" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="528" textLength="16.9" fill="#585858">││</text>
+<text x="766.3" y="528" textLength="8.4" fill="#8a8a8a">0</text>
+<text x="783.1" y="528" textLength="84.3" fill="#5f87d7">⣀⣀⣀⣀⣀⣀⣀⣀⣀⡞</text>
+<text x="1061.3" y="528" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="546" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="546" textLength="16.9" fill="#585858">││</text>
+<text x="783.1" y="546" textLength="50.6" fill="#8a8a8a">6h ago</text>
+<text x="1027.6" y="546" textLength="25.3" fill="#8a8a8a">now</text>
+<text x="1061.3" y="546" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="564" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="564" textLength="345.6" fill="#585858">│╰──────────────────────────────────────╯</text>
+<text x="16.0" y="582" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="582" textLength="25.3" fill="#585858">│╭─</text>
+<text x="757.8" y="582" textLength="33.7" fill="#e4e4e0" font-weight="bold">Iron</text>
+<text x="800.0" y="582" textLength="177.0" fill="#585858">─────────────────────</text>
+<text x="985.4" y="582" textLength="59.0" fill="#e4e4e0" font-weight="bold">now 174</text>
+<text x="1052.9" y="582" textLength="16.9" fill="#585858">─╮</text>
+<text x="16.0" y="600" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="600" textLength="16.9" fill="#585858">││</text>
+<text x="749.4" y="600" textLength="25.3" fill="#8a8a8a">174</text>
+<text x="1010.7" y="600" textLength="33.7" fill="#d75f00">⢀⡤⠖⠋</text>
+<text x="1061.3" y="600" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="618" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="618" textLength="16.9" fill="#585858">││</text>
+<text x="968.6" y="618" textLength="50.6" fill="#d75f00">⢀⣀⡤⠤⠴⠋</text>
+<text x="1061.3" y="618" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="636" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="636" textLength="16.9" fill="#585858">││</text>
+<text x="892.7" y="636" textLength="84.3" fill="#d75f00">⢀⣀⡤⠤⠞⣇⡴⠒⠋⠉</text>
+<text x="1061.3" y="636" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="654" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="654" textLength="16.9" fill="#585858">││</text>
+<text x="859.0" y="654" textLength="42.1" fill="#d75f00">⢀⣀⡤⠞⠉</text>
+<text x="1061.3" y="654" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="672" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="672" textLength="16.9" fill="#585858">││</text>
+<text x="825.3" y="672" textLength="42.1" fill="#d75f00">⢀⣠⠖⠚⠉</text>
+<text x="1061.3" y="672" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="690" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="690" textLength="16.9" fill="#585858">││</text>
+<text x="766.3" y="690" textLength="8.4" fill="#8a8a8a">0</text>
+<text x="783.1" y="690" textLength="50.6" fill="#d75f00">⣀⣀⣠⠴⠚⠉</text>
+<text x="1061.3" y="690" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="708" textLength="8.4" fill="#585858">│</text>
+<text x="724.1" y="708" textLength="16.9" fill="#585858">││</text>
+<text x="783.1" y="708" textLength="50.6" fill="#8a8a8a">6h ago</text>
+<text x="1027.6" y="708" textLength="25.3" fill="#8a8a8a">now</text>
+<text x="1061.3" y="708" textLength="8.4" fill="#585858">│</text>
+<text x="16.0" y="726" textLength="1053.8" fill="#585858">╰───────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────╯</text>
+<text x="24.4" y="744" textLength="33.7" fill="#8a8a8a">help</text>
+<text x="75.0" y="744" textLength="67.4" fill="#8a8a8a">commands</text>
+<text x="176.2" y="744" textLength="75.9" fill="#8a8a8a">PgUp/PgDn</text>
+<text x="268.9" y="744" textLength="50.6" fill="#8a8a8a">scroll</text>
+<text x="353.2" y="744" textLength="33.7" fill="#8a8a8a">exit</text>
+<text x="403.8" y="744" textLength="244.5" fill="#8a8a8a">close, the bot keeps grinding</text>
+<text x="24.4" y="762" textLength="8.4" fill="#5fd7d7" font-weight="bold">❯</text>
+</g></svg>

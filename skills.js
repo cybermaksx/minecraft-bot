@@ -1,6 +1,7 @@
 // Skills: walking, mining, crafting, smelting, fighting, eating, storing loot.
 const { goals, Movements } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
+const stats = require('./stats')
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const rand = (a, b) => a + Math.random() * (b - a)
@@ -103,6 +104,7 @@ class Skills {
     this.opened = new Map() // doors opened by the bot
     this.doorBusy = 0
     bot.on('physicsTick', () => this.useDoors())
+    m.liquidCost = 6 // prefer dry routes
     this.moves = m
     bot.pathfinder.setMovements(m)
     bot.pathfinder.thinkTimeout = 8000
@@ -143,6 +145,30 @@ class Skills {
   nearLava (p) {
     return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]
       .some(([x, y, z]) => this.bot.blockAt(p.offset(x, y, z), false)?.name === 'lava')
+  }
+
+  nearWater (p) {
+    return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]]
+      .some(([x, y, z]) => /^(water|kelp|kelp_plant|seagrass|tall_seagrass|bubble_column)$/.test(this.bot.blockAt(p.offset(x, y, z), false)?.name))
+  }
+
+  // Low on oxygen: swim up, digging through whatever is overhead
+  async surface () {
+    this.log('running out of air, swimming up')
+    const { bot } = this
+    const end = Date.now() + 25000
+    try {
+      while ((bot.oxygenLevel ?? 20) < 18 && Date.now() < end) {
+        bot.setControlState('jump', true)
+        const above = bot.blockAt(bot.entity.position.floored().offset(0, 2, 0))
+        if (above?.boundingBox === 'block' && above.diggable && !this.nearHome(above.position, 14)) {
+          await this.guard(bot.dig(above, true), 15000).catch(e => { if (e instanceof Aborted) throw e })
+        }
+        await this.wait(200)
+      }
+    } finally {
+      bot.clearControlStates()
+    }
   }
 
   nearHome (p, radius) {
@@ -336,7 +362,7 @@ class Skills {
   exposed (pos) {
     return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([x, y, z]) => {
       const b = this.bot.blockAt(pos.offset(x, y, z), false)
-      return b && b.boundingBox === 'empty'
+      return b && /^(air|cave_air)$/.test(b.name)
     })
   }
 
@@ -344,7 +370,7 @@ class Skills {
     const ids = this.data.blocksArray.filter(b => regex.test(b.name)).map(b => b.id)
     const found = this.bot.findBlocks({ matching: ids, maxDistance: distance, count: 64 })
       .filter(p => !this.bad.has(p.toString()) && (!exposed || this.exposed(p)) &&
-        (!gather || (!this.nearHome(p, 30) && !this.nearLava(p))))
+        (!gather || (!this.nearHome(p, 30) && !this.nearLava(p) && !this.nearWater(p))))
     return found.length ? this.bot.blockAt(found[0]) : null
   }
 
@@ -759,6 +785,7 @@ class Skills {
         await this.pause()
       }
       const sum = name => box.containerItems().filter(i => i.name === name).reduce((n, i) => n + i.count, 0)
+      stats.stored(sum('diamond'), sum('raw_iron') + sum('iron_ingot'))
       this.log(`chest: diamonds ${sum('diamond')}, iron ${sum('raw_iron') + sum('iron_ingot')}, free slots ${size - box.containerItems().length}`)
       full = left('diamond') === 0 && left('raw_iron') === 0
       mine = box.containerItems().filter(isLoot).length > 0

@@ -1,5 +1,5 @@
 {
-  "name": "minecraft-bot",
+  "name": "minecraft_vibegaming",
   "version": "1.0.0",
   "description": "Vibegaming: an autonomous Minecraft bot that grinds while you watch the logs",
   "main": "bot.js",

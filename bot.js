@@ -3,6 +3,7 @@ const { pathfinder } = require('mineflayer-pathfinder')
 const { Brain } = require('./brain')
 const commands = require('./commands')
 const control = require('./control')
+const stats = require('./stats')
 
 const env = process.env
 const owners = (env.OWNERS || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -84,5 +85,6 @@ function shutdown () {
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
+stats.record(() => commands.status(bot, brain))
 control.listen({ state: () => ({ bot, brain }), shutdown, log })
 connect()
