@@ -1,0 +1,288 @@
+// Decides what to do: survival first, then progress.
+const { goals } = require('mineflayer-pathfinder')
+const { Skills, Aborted, PREY, RAW_MEAT, sleep, rand } = require('./skills')
+
+const fs = require('fs')
+const path = require('path')
+const { Vec3 } = require('vec3')
+
+const HOME_FILE = path.join(__dirname, 'home.json')
+const WANTED = ['diamond', 'raw_iron']
+const TRIP = { diamond: 10, raw_iron: 64 } // carry loot home at this amount
+
+const HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'skeleton', 'stray', 'bogged', 'parched',
+  'spider', 'cave_spider', 'creeper', 'witch', 'slime', 'silverfish', 'pillager', 'vindicator', 'phantom', 'endermite'])
+const SEE_FROM = { witch: 18, creeper: 11, skeleton: 13, stray: 13, bogged: 13, pillager: 16 }
+const RUN_FROM = new Set(['creeper', 'witch', 'vindicator', 'warden'])
+
+class Brain {
+  constructor (bot, log) {
+    this.bot = bot
+    this.log = log
+    this.s = new Skills(bot, log)
+    this.alive = true
+    this.paused = false
+    this.loot = null
+    this.reflex = false
+    this.order = null // an order from the owner
+    this.current = 'looking around'
+    this.cooldown = {} // failed tasks are postponed
+    this.loadHome()
+    // We respawn at our bed, which tells us where home is
+    bot.on('respawn', () => setTimeout(() => {
+      if (this.alive && !this.s.home && this.deathAt && bot.entity) this.setHome(5)
+    }, 3000))
+    bot.on('death', () => {
+      this.deathPos = bot.entity.position.clone()
+      this.deathAt = Date.now()
+      this.log(`died at ${this.deathPos.floored()}`)
+      this.s.stations = []
+      this.s.abort('death')
+    })
+  }
+
+  loadHome () {
+    try {
+      const xyz = process.env.BED ? process.env.BED.split(',').map(Number) : JSON.parse(fs.readFileSync(HOME_FILE))
+      if (xyz.length === 3 && xyz.every(Number.isFinite)) this.s.home = new Vec3(...xyz)
+    } catch {}
+    // LOOT=x,y,z is a past death spot: visit it once for the items when we have a pickaxe
+    if (process.env.LOOT) {
+      this.loot = new Vec3(...process.env.LOOT.split(',').map(Number))
+      delete process.env.LOOT
+    }
+    this.log(this.s.home ? `home bed: ${this.s.home}` : 'home bed is unknown')
+  }
+
+  // Remember the nearest bed as home
+  setHome (distance) {
+    const bed = this.s.findBlock(/_bed$/, { distance })
+    if (!bed) return null
+    this.s.home = bed.position
+    fs.writeFileSync(HOME_FILE, JSON.stringify([bed.position.x, bed.position.y, bed.position.z]))
+    this.log(`home bed saved: ${bed.position}`)
+    return bed.position
+  }
+
+  isNight () { const t = this.bot.time.timeOfDay; return t > 12600 && t < 23400 }
+
+  threat () {
+    const me = this.bot.entity.position
+    return this.bot.nearestEntity(e => {
+      if (!HOSTILE.has(e.name)) return false
+      const d = e.position.distanceTo(me)
+      if (d > (SEE_FROM[e.name] || 10) || Math.abs(e.position.y - me.y) > 5) return false
+      if (/spider/.test(e.name) && !this.isNight() && d > 3) return false
+      return d < 3 || this.canSee(e)
+    })
+  }
+
+  canSee (e) {
+    const eye = this.bot.entity.position.offset(0, 1.62, 0)
+    const dir = e.position.offset(0, e.height * 0.8, 0).minus(eye)
+    const dist = dir.norm()
+    return !this.bot.world.raycast(eye, dir.normalize(), dist)
+  }
+
+  start () {
+    this.watch = setInterval(() => {
+      if (this.reflex || this.paused || !this.bot.entity || this.bot.health <= 0) return
+      if (this.threat()) this.s.abort('threat')
+    }, 400)
+    if (!this.s.home) this.setHome(12) || this.log('no bed nearby')
+    this.loop()
+  }
+
+  stop () {
+    this.alive = false
+    clearInterval(this.watch)
+    this.s.abort('disconnect')
+  }
+
+  setOrder (order) {
+    this.order = order
+    this.paused = order?.name === 'standing by'
+    this.s.abort('order')
+  }
+
+  async loop () {
+    while (this.alive) {
+      this.s.resetAbort()
+      if (this.bot.health <= 0) { await sleep(500); continue }
+      const task = this.choose()
+      if (task.name !== this.current) this.log(`→ ${task.name}`)
+      this.current = task.name
+      this.reflex = !!task.reflex
+      try {
+        await task.run()
+      } catch (e) {
+        if (!(e instanceof Aborted)) {
+          this.log(`failed "${task.name}": ${e.message}`)
+          if (process.env.DEBUG) console.error(e)
+          this.cooldown[task.name] = Date.now() + 60000
+          this.s.halt()
+        }
+      }
+      this.reflex = false
+      await sleep(rand(150, 500))
+    }
+  }
+
+  ready (name) { return (this.cooldown[name] || 0) < Date.now() }
+
+  choose () {
+    const { bot, s } = this
+    if (this.paused) return { name: 'standing by', run: () => this.idle(2000) }
+
+    const enemy = this.threat()
+    if (enemy) return { name: `threat: ${enemy.name}`, reflex: true, run: () => this.defend(enemy) }
+
+    if (this.order) return this.order
+
+    const tasks = []
+    const add = (name, when, run) => { if (when && this.ready(name)) tasks.push({ name, run }) }
+
+    add('eating', s.foodCount() && (bot.food < 16 || (bot.health < 18 && bot.food < 20)), () => s.eat())
+    add('returning for my items', this.deathPos && Date.now() - this.deathAt < 240000 &&
+      this.deathPos.distanceTo(bot.entity.position) < 200, () => this.recover())
+
+    add('healing', bot.health < 14 && bot.food >= 18, () => this.idle(4000))
+
+    const overworld = bot.game.dimension.includes('overworld')
+    const time = bot.time.timeOfDay
+    if (!this.isNight()) this.sheltered = false
+    const deep = !this.sheltered && s.underground() && !s.nearHome(bot.entity.position, 30) // a roof does not make it a mine
+    if (overworld && this.isNight() && !deep) {
+      const close = s.homeDistance() < 100
+      add('waiting out the night at home', close, async () => { await s.goHome(); await this.idle(5000) })
+      add('waiting out the night', s.tier('pickaxe') > 0 && !s.nearHome(bot.entity.position, 30), async () => {
+        // An interruption must not lure us out of the shelter
+        if (this.sheltered && s.underground()) return this.idle(3000)
+        this.sheltered = true
+        await s.shelter(() => this.isNight())
+      })
+    }
+    if (s.home && overworld && !this.done) {
+      const loot = s.loot()
+      const some = loot.diamond + loot.raw_iron > 0
+      const geared = s.tier('pickaxe') >= 3 && s.hasArmor('boots')
+      const enough = loot.diamond >= TRIP.diamond || (geared && loot.raw_iron >= TRIP.raw_iron)
+      const packed = geared && some && bot.inventory.emptySlotCount() < 4
+      // Cross the surface only by day
+      add('taking loot to the chest', (enough || packed) && time < 11000, async () => { this.done = await s.deposit() })
+    }
+
+    add('putting on armor', this.armorWaiting(), () => s.equipArmor())
+    add('hunting', s.foodCount() < 3 && bot.food < 17 && !(this.isNight() && bot.food > 6), () => s.hunt(PREY, () => s.foodCount() >= 6))
+
+    const goal = (name, done, run) => add(name, !done, async () => {
+      await run()
+      await s.packStations()
+    })
+    const have = (item, n = 1) => s.count(item) >= n
+    const pick = s.tier('pickaxe')
+    goal('wooden pickaxe', pick >= 1, () => s.obtain('wooden_pickaxe'))
+    goal('stone pickaxe', pick >= 2, () => s.obtain('stone_pickaxe'))
+    goal('stone sword', s.tier('sword') >= 2, () => s.obtain('stone_sword'))
+    add('going to the old death spot for items', this.loot && this.loot.distanceTo(bot.entity.position) < 300, async () => {
+      const pos = this.loot
+      try {
+        await s.near(pos, 2, 300000)
+        await s.pickup(pos, 12)
+        this.log('visited the death spot and picked up whatever was left')
+        this.loot = null
+      } catch (e) {
+        if (!(e instanceof Aborted)) this.loot = null
+        throw e
+      }
+    })
+    goal('furnace', have('furnace') || s.stations.length, () => s.obtain('furnace'))
+    const raw = bot.inventory.items().filter(i => RAW_MEAT.test(i.name)).reduce((n, i) => n + i.count, 0)
+    goal('cooking food', raw < 3, () => s.cookFood())
+    goal('stocking up on food', s.foodCount() >= (deep ? 3 : 5) || (deep && this.isNight()), () => s.hunt(PREY, () => s.foodCount() >= 7))
+    goal('stocking up on wood', have('log', 6) || pick >= 3, () => s.obtain('log', 12))
+    goal('portable crafting table', have('crafting_table') || pick >= 4, () => s.obtain('crafting_table'))
+    goal('iron pickaxe', pick >= 3, () => s.obtain('iron_pickaxe'))
+    goal('iron sword', s.tier('sword') >= 3, () => s.obtain('iron_sword'))
+    for (const kind of ['chestplate', 'leggings', 'helmet', 'boots']) {
+      goal(`iron ${kind}`, s.hasArmor(kind), () => s.obtain(`iron_${kind}`))
+    }
+    goal('shield', have('shield') || bot.inventory.slots[45], () => s.obtain('shield'))
+
+    if (this.done) add('chest is full, waiting at home', s.home, async () => { await s.goHome(); await this.idle(5000) })
+    add('mining ore', !this.done, () => s.mineOres(WANTED))
+
+    if (tasks.length) return tasks[0]
+    return { name: 'looking around', run: () => this.idle(rand(3000, 9000)) }
+  }
+
+  armorWaiting () {
+    const { bot, s } = this
+    const empty = d => !bot.inventory.slots[bot.getEquipmentDestSlot(d)]
+    const has = k => bot.inventory.items().some(i => i.name.endsWith('_' + k))
+    return (empty('head') && has('helmet')) || (empty('torso') && has('chestplate')) ||
+      (empty('legs') && has('leggings')) || (empty('feet') && has('boots')) ||
+      (empty('off-hand') && s.items('shield').length > 0)
+  }
+
+  async defend (enemy) {
+    const { bot, s } = this
+    // Failed to shake off a regular mob twice: fight back, or we would run forever
+    const cornered = this.fled >= 2 && !RUN_FROM.has(enemy.name)
+    if (!cornered && (RUN_FROM.has(enemy.name) || bot.health <= 10)) {
+      this.fled = Date.now() - (this.fledAt || 0) < 20000 ? this.fled + 1 : 1
+      this.fledAt = Date.now()
+      const away = await s.flee(enemy, enemy.name === 'witch' ? 32 : 20)
+      if (!away && enemy.isValid) return enemy.name === 'creeper' ? s.fightCreeper(enemy) : s.fight(enemy, { minHealth: 0 })
+      if (bot.health <= 14 && !this.threat()) await s.eat()
+      return
+    }
+    if (await s.fight(enemy, { minHealth: cornered ? 0 : 9 })) {
+      this.fled = 0
+      await s.pickup(enemy.position.clone())
+    }
+  }
+
+  async recover () {
+    const pos = this.deathPos
+    try {
+      await this.s.near(pos, 2, 300000)
+      await this.s.pickup(pos, 12)
+      this.log('visited the death spot and picked up whatever was left')
+      this.deathPos = null
+    } catch (e) {
+      if (!(e instanceof Aborted)) this.deathPos = null // a fight interrupts the trip but does not cancel it
+      throw e
+    }
+  }
+
+  // Stand and look at the nearest player or around
+  async idle (ms) {
+    const { bot, s } = this
+    const p = bot.nearestEntity(e => e.type === 'player' && e.position.distanceTo(bot.entity.position) < 12)
+    if (p) await s.guard(bot.lookAt(p.position.offset(0, 1.6, 0)))
+    else await s.guard(bot.look(rand(-Math.PI, Math.PI), rand(-0.3, 0.3)))
+    await s.wait(ms)
+  }
+
+  // ---------- orders ----------
+  follow (username) {
+    this.setOrder({
+      name: `following ${username}`,
+      run: async () => {
+        const e = this.bot.players[username]?.entity
+        if (!e) return this.idle(2000)
+        this.bot.pathfinder.setGoal(new goals.GoalFollow(e, 2), true)
+        await this.s.wait(3000)
+      }
+    })
+  }
+
+  // One-off order: the bot returns to its own business afterwards
+  once (name, fn) {
+    const order = { name, run: async () => { try { await fn() } catch (e) { if (e instanceof Aborted) throw e; this.log(e.message) } if (this.order === order) this.order = null } }
+    this.setOrder(order)
+  }
+}
+
+module.exports = { Brain }

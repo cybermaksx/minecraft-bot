@@ -1,0 +1,7 @@
+node_modules/
+viaproxy/
+.env
+*.log
+*.sock
+home.json
+__pycache__/
