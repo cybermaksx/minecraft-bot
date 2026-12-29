@@ -26,6 +26,7 @@ function status (bot, brain) {
     online: true,
     name: bot.username,
     task: brain.current,
+    agent: brain.manual,
     health: Math.round(bot.health),
     food: bot.food,
     pos: [p.x, p.y, p.z],
@@ -50,6 +51,7 @@ function run (bot, brain, line, user = null) {
       brain.setOrder({ name: 'standing by' })
       return 'standing by'
     case 'go':
+      brain.setManual(false)
       brain.setOrder(null)
       return 'back to my own plan'
     case 'home': {

@@ -849,4 +849,6 @@ class Skills {
   }
 }
 
-module.exports = { Skills, Aborted, PREY, RAW_MEAT, sleep, rand }
+const KNOWN = [...Object.keys(GATHER), ...Object.keys(SMELT), 'planks', 'wool', ...Object.keys(RECIPES)]
+
+module.exports = { KNOWN, Skills, Aborted, PREY, RAW_MEAT, sleep, rand }

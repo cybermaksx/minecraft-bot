@@ -8,7 +8,7 @@ middle management.
 
 ![The control panel: log, bot status, road to riches, chest and progress charts](docs/panel.svg)
 
-*Demo data. The real chart is currently a very flat line, and we are proud of it.*
+*Demo data. The real chart is flatter, and we are proud of it.*
 
 ## What it does
 
@@ -80,7 +80,7 @@ flowchart LR
 | Cause unknown | he knew too much |
 | Not a death, just sad: trapped in its own bedroom by a closed door | invented doors |
 
-Diamonds in the chest at the time of writing: **0**. The vibes, however, are immaculate.
+Diamonds in the chest at the time of writing: **21**. The vibes remain immaculate.
 
 ## Install
 
@@ -102,8 +102,7 @@ check its checksum and let it do the translating.
 of diamonds and iron over the last 24 hours. When a line goes down, somebody died.
 Make the window at least 90x30 to see it all, or run `./panel.py --demo` to see what success looks like.
 
- Closing it does not stop the bot.
-The grind never stops. `./panel.py -c "status"` sends one command, for when even opening
+Closing it does not stop the bot. The grind never stops. `./panel.py -c "status"` sends one command, for when even opening
 a panel is too much gaming.
 
 | Command | What happens |
@@ -126,6 +125,44 @@ a panel is too much gaming.
 
 Put your nickname in `OWNERS` and you can boss it around from the game chat too: `!come`, `!status`.
 If somebody asks "are you a bot?", it says yes. It has more integrity than most players.
+
+## Let an AI play instead
+
+You already don't play the game. Now you don't even have to tell the bot what to do.
+`mcp_server.py` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor or any
+other MCP client can take the controls. You have been promoted to shareholder.
+
+    ./panel.py -c start
+    claude mcp add minecraft -- python3 "$PWD/mcp_server.py"
+
+Then tell your agent something like *"play Minecraft: get an iron pickaxe, then bring home five diamonds"*.
+For other clients, the command is `python3` and the argument is the full path to `mcp_server.py`.
+It needs nothing but the Python standard library.
+
+```mermaid
+flowchart LR
+    You(["You, a shareholder"]) -- "get rich" --> AI["AI agent: strategy"]
+    AI -- "MCP tools" --> MCP["mcp_server.py"] -- "control.sock" --> Bot["The bot: legs, sword, panic"]
+    Bot -- "job result, surroundings" --> AI
+    Bot --> Server[("Minecraft server")]
+```
+
+| Tools | What for |
+| --- | --- |
+| `look`, `wait` | see everything around, wait for the current job |
+| `get`, `craft`, `hunt`, `cook`, `eat` | the economy |
+| `go_to`, `go_home`, `follow`, `shelter` | going places, or refusing to |
+| `dig`, `place` | one block at a time, like an artist |
+| `attack`, `equip`, `drop`, `deposit`, `chat` | everything else |
+| `cancel`, `release` | stop / give the bot its own dream back |
+
+The AI thinks in seconds and a creeper explodes in 1.5, so the bot keeps its reflexes: it breathes, eats,
+fights and runs away on its own, then returns to the job. If the agent says nothing for five minutes,
+the bot assumes it was unplugged and goes back to mining.
+
+What the AI cannot do: attack players, run server commands, dig or build within 14 blocks of home, or break
+chests, doors and other things people build with those tools. It does read the game chat, though, and strangers can
+write there, so don't give it other powerful tools in the same session. `stop` in the panel overrules the AI until you type `go`.
 
 ## Spectator sport
 
@@ -162,6 +199,7 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 - `viewer.js`: the window you stare at instead of playing
 - `stats.js`: remembers every death. Never forgives
 - `panel.py`: where you yell at it
+- `agent.js`, `mcp_server.py`: where an AI yells at it, politely, in JSON
 - `play.sh`: turns it on
 
 ## FAQ

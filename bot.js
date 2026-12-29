@@ -8,7 +8,13 @@ const viewer = require('./viewer')
 
 const env = process.env
 const owners = (env.OWNERS || '').split(',').map(s => s.trim()).filter(Boolean)
-const log = m => console.log(`[${new Date().toLocaleTimeString('en-GB')}] ${m}`)
+const recent = [] // the last log lines, for AI agents
+const log = m => {
+  const line = `[${new Date().toLocaleTimeString('en-GB')}] ${m}`
+  console.log(line)
+  recent.push(line)
+  if (recent.length > 100) recent.shift()
+}
 let retry = 0
 let quitting = false
 let bot
@@ -88,5 +94,5 @@ process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
 stats.record(() => commands.status(bot, brain))
-control.listen({ state: () => ({ bot, brain }), shutdown, log })
+control.listen({ state: () => ({ bot, brain }), shutdown, log, recent })
 connect()

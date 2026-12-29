@@ -12,6 +12,8 @@ const HOME_FILE = path.join(__dirname, 'home.json')
 const WANTED = ['diamond', 'raw_iron']
 const TRIP = { diamond: 10, raw_iron: 32 } // carry loot home at this amount
 
+const LEASE = 5 * 60000 // an AI agent silent for this long loses the controls
+
 const EPITAPHS = ['skill issue', 'he died doing what he loved: grinding', 'press F', 'the vibes were off',
   'it was lag, obviously', 'speedrunning the respawn screen', 'natural selection']
 
@@ -30,6 +32,10 @@ class Brain {
     this.loot = null
     this.reflex = false
     this.order = null // an order from the owner
+    this.manual = false // an AI agent is playing: reflexes only, no plans of our own
+    this.manualUntil = 0
+    this.jobs = 0
+    this.job = null // the last one-off order and how it went
     this.current = 'looking around'
     this.cooldown = {} // failed tasks are postponed
     this.loadHome()
@@ -43,6 +49,7 @@ class Brain {
       const deaths = stats.died()
       this.log(`died at ${this.deathPos.floored()}, death #${deaths}: ${EPITAPHS[deaths % EPITAPHS.length]}`)
       this.s.stations = []
+      if (this.manual) this.setOrder(null, 'failed', 'the bot died')
       this.s.abort('death')
     })
   }
@@ -104,10 +111,25 @@ class Brain {
   stop () {
     this.alive = false
     clearInterval(this.watch)
+    this.finish('cancelled', 'disconnected from the server')
     this.s.abort('disconnect')
   }
 
-  setOrder (order) {
+  // How the current one-off order ended: done, failed or cancelled
+  finish (state, error) {
+    if (this.job?.state !== 'running') return
+    Object.assign(this.job, { state, error })
+    this.manualUntil = Date.now() + LEASE
+  }
+
+  setManual (on) {
+    if (on !== this.manual) this.log(on ? 'an AI agent took the controls' : 'the AI agent is off the controls')
+    this.manual = on
+    this.manualUntil = Date.now() + LEASE
+  }
+
+  setOrder (order, state = 'cancelled', why = 'replaced by another order') {
+    this.finish(state, why)
     this.order = order
     this.paused = order?.name === 'standing by'
     this.s.abort('order')
@@ -147,12 +169,27 @@ class Brain {
     const enemy = this.threat()
     if (enemy) return { name: `threat: ${enemy.name}`, reflex: true, run: () => this.defend(enemy) }
 
+    // The agent went silent. A one-off order may still finish
+    if (this.manual && this.job?.state !== 'running' && Date.now() > this.manualUntil) {
+      this.setManual(false)
+      this.order = null
+    }
+    const hungry = s.foodCount() && (bot.food < 16 || (bot.health < 18 && bot.food < 20))
+    if (this.manual && this.ready('eating') && s.foodCount() && bot.food < (this.order ? 8 : 16)) {
+      return { name: 'eating', run: () => s.eat() }
+    }
+
     if (this.order) return this.order
+    if (this.manual) {
+      if (hungry && this.ready('eating')) return { name: 'eating', run: () => s.eat() }
+      if (this.armorWaiting() && this.ready('putting on armor')) return { name: 'putting on armor', run: () => s.equipArmor() }
+      return { name: 'waiting for the AI agent', run: () => this.idle(1000) }
+    }
 
     const tasks = []
     const add = (name, when, run) => { if (when && this.ready(name)) tasks.push({ name, run }) }
 
-    add('eating', s.foodCount() && (bot.food < 16 || (bot.health < 18 && bot.food < 20)), () => s.eat())
+    add('eating', hungry, () => s.eat())
     add('returning for my items', this.deathPos && Date.now() - this.deathAt < 240000 &&
       this.deathPos.distanceTo(bot.entity.position) < 200, () => this.recover())
 
@@ -290,8 +327,26 @@ class Brain {
 
   // One-off order: the bot returns to its own business afterwards
   once (name, fn) {
-    const order = { name, run: async () => { try { await fn() } catch (e) { if (e instanceof Aborted) throw e; this.log(e.message) } if (this.order === order) this.order = null } }
+    const order = {
+      name,
+      run: async () => {
+        let error
+        try {
+          await fn()
+        } catch (e) {
+          if (e instanceof Aborted) throw e // a fight interrupts the order, it starts over afterwards
+          error = e.message
+          this.log(error)
+          this.s.halt()
+        }
+        if (this.order !== order) return
+        this.finish(error ? 'failed' : 'done', error)
+        this.order = null
+      }
+    }
     this.setOrder(order)
+    this.job = { id: ++this.jobs, name, state: 'running' }
+    return this.job
   }
 }
 

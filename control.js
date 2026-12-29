@@ -1,14 +1,16 @@
 // Local control channel: one JSON object per line over a Unix socket.
+// {"agent":"get","args":{...}} is the AI agent's door, see agent.js
 // {"cmd":"stop"} -> {"reply":"standing by"};  {"cmd":":status"} -> {"status":{...}}
 const net = require('net')
 const fs = require('fs')
 const path = require('path')
+const agent = require('./agent')
 const commands = require('./commands')
 const viewer = require('./viewer')
 
 const SOCKET = path.join(__dirname, 'control.sock')
 
-function listen ({ state, shutdown, log }) {
+function listen ({ state, shutdown, log, recent }) {
   fs.rmSync(SOCKET, { force: true })
   const server = net.createServer(conn => {
     let buf = ''
@@ -22,9 +24,10 @@ function listen ({ state, shutdown, log }) {
       for (const line of lines) {
         let out
         try {
-          const { cmd } = JSON.parse(line)
+          const { cmd, agent: action, args } = JSON.parse(line)
           const { bot, brain } = state()
-          if (cmd === ':status') out = { status: commands.status(bot, brain) }
+          if (action) out = await agent.handle({ bot, brain, recent, log }, action, args || {})
+          else if (cmd === ':status') out = { status: commands.status(bot, brain) }
           else if (/^watch( outside)?$/.test(cmd)) out = await viewer.watch(bot, cmd !== 'watch outside')
           else if (cmd === 'shutdown') {
             out = { reply: 'shutting down' }
