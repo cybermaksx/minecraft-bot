@@ -748,7 +748,7 @@ class Skills {
       }
       this.log(`hunting: ${prey.name}`)
       const pos = prey.position
-      if (await this.fight(prey, { ms: 45000, range: 64 })) await this.pickup(pos.clone())
+      if (await this.fight(prey, { ms: 45000, range: 64, minHealth: 0 })) await this.pickup(pos.clone())
       else this.bad.add(prey.id)
     }
   }
