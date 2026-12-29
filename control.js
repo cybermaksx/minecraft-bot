@@ -4,6 +4,7 @@ const net = require('net')
 const fs = require('fs')
 const path = require('path')
 const commands = require('./commands')
+const viewer = require('./viewer')
 
 const SOCKET = path.join(__dirname, 'control.sock')
 
@@ -13,7 +14,7 @@ function listen ({ state, shutdown, log }) {
     let buf = ''
     conn.setEncoding('utf8')
     conn.on('error', () => {})
-    conn.on('data', chunk => {
+    conn.on('data', async chunk => {
       buf += chunk
       if (buf.length > 10000) return conn.destroy()
       const lines = buf.split('\n')
@@ -24,6 +25,7 @@ function listen ({ state, shutdown, log }) {
           const { cmd } = JSON.parse(line)
           const { bot, brain } = state()
           if (cmd === ':status') out = { status: commands.status(bot, brain) }
+          else if (/^watch( outside)?$/.test(cmd)) out = await viewer.watch(bot, cmd !== 'watch outside')
           else if (cmd === 'shutdown') {
             out = { reply: 'shutting down' }
             setTimeout(shutdown, 100)

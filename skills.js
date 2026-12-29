@@ -539,6 +539,7 @@ class Skills {
     await this.obtain(name, 1)
     block = await this.place(name)
     this.stations.push(block.position)
+    if (name === 'furnace') stats.addFurnace(block.position)
     return block
   }
 
@@ -620,6 +621,10 @@ class Skills {
     }
     const block = await this.station('furnace')
     const furnace = await this.guard(this.bot.openFurnace(block))
+    if (stats.ownFurnace(block.position)) { // leftovers of our own interrupted smelting
+      if (furnace.outputItem()) await this.guard(furnace.takeOutput())
+      if (furnace.inputItem()) await this.guard(furnace.takeInput())
+    }
     if (furnace.inputItem() || furnace.outputItem()) { // someone else is smelting, leave it
       furnace.close()
       this.bad.add(block.position.toString())

@@ -92,7 +92,7 @@ You need Node.js 22+, Python 3.9+ on Linux or macOS, and no self-respect as a ga
     cp .env.example .env    # set HOST, PORT, BOT_USERNAME
     ./panel.py              # then type: start
 
-**Server newer than 26.1?** mineflayer can't speak that yet. Set `VIAPROXY=1` and `VERSION=26.1`,
+**Server newer than 26.1?** mineflayer can't speak that yet. Set `VIAPROXY=1` and `VERSION=1.20.1`,
 install Java 17+, and `play.sh` will download [ViaProxy](https://github.com/ViaVersion/ViaProxy),
 check its checksum and let it do the translating.
 
@@ -110,6 +110,8 @@ a panel is too much gaming.
 | --- | --- |
 | `start` / `shutdown` | begin vibegaming / touch grass |
 | `status`, `inv` | what it's doing / what's in its pockets |
+| `watch` | open the game in a browser and see through the bot's eyes |
+| `watch outside` | same, but from a camera next to the bot, like a nature documentary |
 | `stop` / `go` | stand still, *not even defending itself* / resume its own plan |
 | `get <item> [n]` | `get raw_iron 5`: you ask, it suffers |
 | `drop <item>` | throw matching items on the floor |
@@ -125,6 +127,23 @@ a panel is too much gaming.
 Put your nickname in `OWNERS` and you can boss it around from the game chat too: `!come`, `!status`.
 If somebody asks "are you a bot?", it says yes. It has more integrity than most players.
 
+## Spectator sport
+
+`watch` opens `localhost:3007` with a live 3D view, so you can now watch a bot play a game
+you own but do not play. Peak vibegaming.
+
+![The bot in its mine, looking at a burning furnace](docs/watch.jpg)
+
+*Real footage. It is waiting for iron to smelt. So are you.*
+
+It is drawn by [prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer), which understands
+Minecraft up to 1.21.4. For newer servers use ViaProxy with `VERSION=1.20.1`, as above. Newer blocks show up as
+their older cousins, some mobs are missing, and there is no inventory or sound. The window is only
+reachable from your own computer.
+
+The viewer is an optional dependency of about 370 MB, mostly textures. Skip it with
+`npm install --omit=optional` if you prefer to suffer in text.
+
 ## Home sweet home
 
 Home is the bed it respawns at, stored in `home.json` (or set `BED=x,y,z` in `.env`).
@@ -137,6 +156,7 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 - `skills.js`: actually does it
 - `bot.js`: connects, chats, reconnects after being kicked. Persistent, like your ex
 - `commands.js`, `control.js`: how you yell at it
+- `viewer.js`: the window you stare at instead of playing
 - `stats.js`: remembers every death. Never forgives
 - `panel.py`: where you yell at it
 - `play.sh`: turns it on

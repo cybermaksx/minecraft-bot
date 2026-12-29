@@ -5,7 +5,7 @@ const path = require('path')
 const FILE = path.join(__dirname, 'stats.json')
 const HISTORY = path.join(__dirname, 'progress.csv') // unix time, diamonds, iron, deaths
 
-let data = { deaths: 0, diamond: 0, iron: 0 }
+let data = { deaths: 0, diamond: 0, iron: 0, furnaces: [] }
 try { data = { ...data, ...JSON.parse(fs.readFileSync(FILE)) } } catch {}
 const save = () => fs.writeFileSync(FILE, JSON.stringify(data))
 
@@ -19,6 +19,12 @@ module.exports = {
   stored (diamond, iron) {
     data.diamond = diamond
     data.iron = iron
+    save()
+  },
+  // Furnaces placed by the bot, so that after a restart it can collect what it left inside
+  ownFurnace: pos => data.furnaces.includes(pos.toString()),
+  addFurnace (pos) {
+    data.furnaces = [...data.furnaces, pos.toString()].slice(-20)
     save()
   },
   // Once a minute write down everything we own: carried plus stored

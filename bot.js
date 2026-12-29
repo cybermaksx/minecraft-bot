@@ -4,6 +4,7 @@ const { Brain } = require('./brain')
 const commands = require('./commands')
 const control = require('./control')
 const stats = require('./stats')
+const viewer = require('./viewer')
 
 const env = process.env
 const owners = (env.OWNERS || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -29,6 +30,7 @@ function connect () {
   bot.once('spawn', () => {
     log(`joined as ${bot.username}, version ${bot.version}`)
     retry = 0
+    viewer.follow(bot)
     setTimeout(() => {
       if (ended) return
       brain = new Brain(bot, log)

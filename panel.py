@@ -16,6 +16,7 @@ import sys
 import textwrap
 import threading
 import time
+import webbrowser
 from collections import deque
 from pathlib import Path
 
@@ -45,6 +46,7 @@ HELP = [
     "come <player>       walk to a player          follow <player>",
     "goto <x> <y> <z>    walk to coordinates       deposit        take loot to the home chest",
     "home                save the nearest bed      say <text>     write to the game chat",
+    "watch               see through its eyes      watch outside  camera next to the bot",
     "help                this list                 exit           close the panel, bot keeps playing",
     "PgUp/PgDn scroll the log, Up/Down recall commands",
 ]
@@ -85,7 +87,10 @@ def execute(cmd):
     if cmd == "start":
         return start_bot()
     try:
-        return request(cmd).get("reply", "")
+        answer = request(cmd)
+        if answer.get("url"):
+            webbrowser.open(answer["url"])
+        return answer.get("reply", "")
     except (OSError, ValueError):
         return "the bot is not running, type: start"
 
