@@ -3,7 +3,7 @@
 **Vibegaming**: like vibecoding, but you don't play the game either.
 
 You used to come home from work and mine diamonds. Now a Node.js process mines diamonds
-while you watch its logs in a terminal. This is called progress. You are basically
+while you watch through its eyes. This is called progress. You are basically
 middle management.
 
 ![The control panel: log, bot status, road to riches, chest and progress charts](docs/panel.svg)
@@ -20,7 +20,13 @@ One dream: **a chest at home full of diamonds and iron.** To get there it:
 - runs from creepers, and fights them when running fails
 - digs a hole at night and sits in it, like the rest of us
 - comes back for its stuff after dying
+- walks home when lost, and notices when home has moved
+- swims, floats and digs itself out of gravel. All three were learned the hard way
 - opens doors **and closes them behind itself**, which already beats most of your friends
+- takes orders: mines, farms, builds a house, guards you, dances
+
+You can order it around from [a terminal panel](#the-vibegaming-cockpit), [watch the real game through its eyes](#spectator-sport),
+or [hand it over to an AI](#let-an-ai-play-instead) and go outside. Nobody has tested the last part.
 
 ## How it works
 
@@ -31,8 +37,8 @@ one question: "what is the most urgent problem in my life?"
 
 ```mermaid
 flowchart TD
-    A(["What now?"]) --> B{"Running out of air?"}
-    B -- yes --> B1["Swim up. Regret everything"]
+    A(["What now?"]) --> B{"Drowning, or buried in gravel?"}
+    B -- yes --> B1["Find air. Regret everything"]
     B -- no --> C{"Is something trying to kill me?"}
     C -- "yes, and I'm healthy" --> C1["Fight"]
     C -- "creeper, witch or low health" --> C2["Run. Heroically"]
@@ -66,6 +72,8 @@ flowchart LR
     You(["You, supervising"]) --> Panel["panel.py"]
     Panel -- "commands" --> Bot["bot.js"]
     Bot -- "bot.log, progress.csv" --> Panel
+    AI(["An AI, also supervising"]) -- "mcp_server.py" --> Bot
+    Bot -- "mirror.js" --> Watch["The real Minecraft, read only"]
     Bot --> Brain["brain.js: decides"] --> Skills["skills.js: suffers"]
     Skills --> Proxy["ViaProxy, only for new servers"] --> Server[("Minecraft server")]
 ```
@@ -77,11 +85,15 @@ flowchart LR
 | Creeper, in a mine, carrying all the iron | added "do not hug creeper" |
 | Witch, far from home, looking for a snack | added "do not hug witch" |
 | Drowned, mining iron at the bottom of a lake | invented breathing |
+| Drowned again, politely obeying orders instead of swimming | first survive, then obey |
+| Went to a mine at half a heart for the last four torches | works with the torches it has, eats when hurt |
+| Suffocated in a wall during a swimming test | the test was wrong, but he is the one who died |
 | Not a death: danced in seaweed for six minutes | learned that kelp is wet |
 | Cause unknown | he knew too much |
+| Not a death, but a crime: chopped up its owner's house for wood | learned that trees have leaves and houses have beds |
 | Not a death, just sad: trapped in its own bedroom by a closed door | invented doors |
 
-Diamonds in the chest at the time of writing: **21**. The vibes remain immaculate.
+Deaths at the time of writing: **22**, several of them in the name of science. The vibes remain immaculate.
 
 ## Install
 
@@ -106,24 +118,56 @@ Make the window at least 90x30 to see it all, or run `./panel.py --demo` to see 
 Closing it does not stop the bot. The grind never stops. `./panel.py -c "status"` sends one command, for when even opening
 a panel is too much gaming.
 
+**Find out what is going on**
+
+| Command | What happens |
+| --- | --- |
+| `why` | what it is doing, what for, and what comes next. The answer is rarely flattering |
+| `status`, `inv` | the short version / what's in its pockets |
+| `where` | itself, home, the last death and your marks, with distances |
+| `chest`, `chest look` | what was in the home chest last time / go and check |
+| `stats` | everything mined and every way it has died |
+| `watch` | open the real Minecraft and see through the bot's eyes |
+| `watch browser`, `watch outside` | a simpler picture in the browser: its eyes / a camera next to it |
+
+**Boss it around**
+
 | Command | What happens |
 | --- | --- |
 | `start` / `shutdown` | begin vibegaming / touch grass |
-| `status`, `inv` | what it's doing / what's in its pockets |
-| `watch` | open the real Minecraft and see through the bot's eyes |
-| `watch browser`, `watch outside` | a simpler picture in the browser: its eyes / a camera next to it |
-| `stop` / `go` | stand still, *not even defending itself* / resume its own plan |
-| `get <item> [n]` | `get raw_iron 5`: you ask, it suffers |
-| `drop <item>` | throw matching items on the floor |
+| `stop` / `go` | stand still, only fight back and breathe / resume its own plan |
+| `mine <ore> [n]` | `mine diamond 10`: dig up that many and bring them home |
+| `get <item> [n]` | `get iron_pickaxe`: you ask, it suffers |
+| `goal <item> <n>`, `goal reset` | give it another dream / diamonds and iron again |
+| `queue <a>; <b>; <c>` | `queue mine log 20; light; dance`: a to-do list. `queue clear` for mercy |
+| `goto <x> <y> <z>`, `goto home`, `goto <mark>` | walk there |
+| `mark <name>`, `marks`, `unmark <name>` | remember this place / list / forget |
 | `come <player>`, `follow <player>` | walk to / follow a player it can see |
-| `goto <x> <y> <z>`, `goto home` | walk there |
-| `deposit` | carry the loot to the home chest |
+
+**Housekeeping**
+
+| Command | What happens |
+| --- | --- |
 | `home` | "this bed is my bed now" |
-| `/<command>` | any server command, as the bot's player: `/tp`, `/give`, `/time set day`. Whether it works depends on its rights. `/stop` stops the bot, not the server. You're welcome |
+| `store`, `deposit` | put everything spare in the home chest / only the loot |
+| `take <item> [n]` | get something out of the chest |
+| `give <player> <item> [n]`, `drop <item>` | bring it to a player / throw it on the floor |
+| `farm` | harvest ripe crops within 40 blocks of home and replant them |
+| `light` | torches in the dark corners around home |
+| `house [5, 7 or 9]` | find a flat place and build a small house, with a door and everything |
+| `guard`, `guard <player>` | fight monsters around home / around a player |
+
+**Important**
+
+| Command | What happens |
+| --- | --- |
+| `dance` | yes |
+| `roast` | it makes fun of its own last death |
 | `say <text>` | talk in chat, pretend you're there |
+| `/<command>` | any server command, as the bot's player: `/tp`, `/give`, `/time set day`. Whether it works depends on its rights. `/stop` stops the bot, not the server. You're welcome |
 | `exit` | close the panel, the bot keeps grinding |
 
-`stop` and `follow` last until `go`. Everything else runs once, then it goes back to its dream.
+`stop`, `follow` and `guard` last until `go`. Everything else runs once, then it goes back to its dream.
 
 Put your nickname in `OWNERS` and you can boss it around from the game chat too: `!come`, `!status`.
 If somebody asks "are you a bot?", it says yes. It has more integrity than most players.
@@ -155,7 +199,8 @@ flowchart LR
 | `get`, `craft`, `hunt`, `cook`, `eat` | the economy |
 | `go_to`, `go_home`, `follow`, `shelter` | going places, or refusing to |
 | `build`, `dig` | a house in one call / a hole in one call |
-| `attack`, `equip`, `drop`, `deposit`, `chat` | everything else |
+| `store`, `take`, `deposit`, `farm` | housekeeping |
+| `attack`, `equip`, `drop`, `chat` | everything else |
 | `cancel`, `release` | stop / give the bot its own dream back |
 
 The AI thinks in seconds and a creeper explodes in 1.5, so the bot keeps its reflexes: it breathes, eats,
@@ -210,6 +255,7 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 - `stats.js`: remembers every death. Never forgives
 - `panel.py`: where you yell at it
 - `build.js`: lays bricks
+- `chores.js`: farm, torches, chest, guard duty, dancing
 - `agent.js`, `mcp_server.py`: where an AI yells at it, politely, in JSON
 - `play.sh`: turns it on
 

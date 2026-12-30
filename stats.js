@@ -5,7 +5,7 @@ const path = require('path')
 const FILE = path.join(__dirname, 'stats.json')
 const HISTORY = path.join(__dirname, 'progress.csv') // unix time, diamonds, iron, deaths
 
-let data = { deaths: 0, diamond: 0, iron: 0, furnaces: [] }
+let data = { deaths: 0, diamond: 0, iron: 0, furnaces: [], chest: null, causes: {}, mined: {}, lastDeath: null, places: {}, goal: null }
 try { data = { ...data, ...JSON.parse(fs.readFileSync(FILE)) } } catch {}
 const save = () => fs.writeFileSync(FILE, JSON.stringify(data))
 
@@ -15,6 +15,24 @@ module.exports = {
     data.deaths++
     save()
     return data.deaths
+  },
+  // The game tells the cause in chat, for example "was slain by Zombie"
+  cause (how, pos) {
+    data.causes[how] = (data.causes[how] || 0) + 1
+    data.lastDeath = { how, pos, at: Date.now() }
+    save()
+  },
+  mined (block) {
+    data.mined[block] = (data.mined[block] || 0) + 1
+    save()
+  },
+  sawChest (items, free) {
+    data.chest = { items, free, at: Date.now() }
+    this.stored(items.diamond || 0, (items.raw_iron || 0) + (items.iron_ingot || 0))
+  },
+  set (key, value) {
+    data[key] = value
+    save()
   },
   stored (diamond, iron) {
     data.diamond = diamond

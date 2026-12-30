@@ -49,6 +49,11 @@ function connect () {
   bot.on('messagestr', (msg, position) => {
     if (position === 'chat') return
     log(`server: ${msg}`)
+    // Our own obituary
+    if (msg.startsWith(`${bot.username} `) && !/^\S+ (joined|left|has) /.test(msg)) {
+      const p = bot.entity?.position.floored()
+      stats.cause(msg.slice(bot.username.length + 1), p && [p.x, p.y, p.z])
+    }
     if (!env.LOGIN_PASSWORD) return
     if (/\/reg(ister)?\b/i.test(msg)) bot.chat(`/register ${env.LOGIN_PASSWORD} ${env.LOGIN_PASSWORD}`)
     else if (/\/l(ogin)?\b/i.test(msg)) bot.chat(`/login ${env.LOGIN_PASSWORD}`)

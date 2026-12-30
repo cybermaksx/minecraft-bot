@@ -1,16 +1,16 @@
 // Decides what to do: survival first, then progress.
 const { goals } = require('mineflayer-pathfinder')
-const { Skills, Aborted, PREY, RAW_MEAT, sleep, rand } = require('./skills')
+const { Skills, GATHER, Aborted, PREY, RAW_MEAT, sleep, rand } = require('./skills')
 
 const fs = require('fs')
 const path = require('path')
 const { Vec3 } = require('vec3')
 
+const chores = require('./chores')
 const stats = require('./stats')
 
 const HOME_FILE = path.join(__dirname, 'home.json')
-const WANTED = ['diamond', 'raw_iron']
-const TRIP = { diamond: 10, raw_iron: 32 } // carry loot home at this amount
+const TRIP = { diamond: 10, raw_iron: 32 } // carry loot home at this amount, 32 of anything else
 
 const LEASE = 5 * 60000 // an AI agent silent for this long loses the controls
 
@@ -41,6 +41,8 @@ class Brain {
     this.loadHome()
     this.drops = [] // where we died and what is lying there: { pos, at, worth, tries }
     this.settling = false
+    this.queue = [] // command lines to run one after another
+    this.applyGoal()
     bot.on('respawn', () => { if (this.died) this.settle() })
     bot.on('death', () => {
       const pos = bot.entity.position.clone()
@@ -108,6 +110,7 @@ class Brain {
     if (old && old.distanceTo(bed.position) > 50) {
       this.log(`moving house, the old one is at ${old}, its chest had: diamonds ${stats.get().diamond}, iron ${stats.get().iron}`)
       stats.stored(0, 0)
+      stats.set('chest', null)
       this.s.chest = null
       this.done = false
     }
@@ -119,7 +122,8 @@ class Brain {
 
   isNight () { const t = this.bot.time.timeOfDay; return t > 12600 && t < 23400 }
 
-  drowning () { return (this.bot.oxygenLevel ?? 20) < 10 }
+  // The oxygen level stays low after respawn, so look at the water too
+  drowning () { return (this.bot.oxygenLevel ?? 20) < 12 && this.s.headUnderWater() }
 
   threat () {
     const me = this.bot.entity.position
@@ -146,8 +150,8 @@ class Brain {
       const now = this.value()
       this.worth = Math.max(now, this.counted || 0)
       this.counted = now
-      if (this.reflex || this.paused) return
-      if (this.drowning() || this.threat()) this.s.abort('threat')
+      if (this.reflex) return
+      if (this.drowning() || this.s.buriedIn() || this.threat()) this.s.abort('threat')
     }, 400)
     if (!this.s.home) this.setHome(12) || this.log('no bed nearby')
     // The owner played and left us in a house far from the one we know: a bed with a chest is a home
@@ -183,7 +187,7 @@ class Brain {
     this.finish(state, why)
     this.order = order
     this.paused = order?.name === 'standing by'
-    this.s.abort('order')
+    if (!this.reflex) this.s.abort('order') // first survive, then obey
   }
 
   async loop () {
@@ -210,16 +214,32 @@ class Brain {
     }
   }
 
+  // The dream: diamonds and iron, unless the owner wants something else
+  applyGoal () {
+    const goal = stats.get().goal
+    this.s.wanted = goal ? [goal.item] : ['diamond', 'raw_iron']
+    this.s.target = goal ? goal.n : 0
+    this.done = false
+  }
+
+  // The next line of the queue. A line that starts no work is over at once
+  runNext () {
+    const line = this.queue.shift()
+    this.log(`queue: ${line}, left ${this.queue.length}`)
+    this.log(require('./commands').run(this.bot, this, line))
+  }
+
   ready (name) { return (this.cooldown[name] || 0) < Date.now() }
 
   choose () {
     const { bot, s } = this
-    if (this.paused) return { name: 'standing by', run: () => this.idle(2000) }
-
+    if (this.s.buriedIn()) return { name: 'buried', reflex: true, run: () => this.s.digOut() }
     if (this.drowning()) return { name: 'drowning', reflex: true, run: () => this.s.surface() }
 
     const enemy = this.threat()
     if (enemy) return { name: `threat: ${enemy.name}`, reflex: true, run: () => this.defend(enemy) }
+
+    if (this.paused) return { name: 'standing by', run: () => this.idle(2000) }
 
     // The agent went silent. A one-off order may still finish
     if (this.manual && this.job?.state !== 'running' && Date.now() > this.manualUntil) {
@@ -227,10 +247,20 @@ class Brain {
       this.order = null
     }
     const hungry = s.foodCount() && (bot.food < 16 || (bot.health < 18 && bot.food < 20))
-    if (this.manual && this.ready('eating') && s.foodCount() && bot.food < (this.order ? 8 : 16)) {
+    // Orders can take long, do not starve on the job
+    if (this.order && !this.manual && bot.food < 7 && !s.foodCount() && (!this.isNight() || bot.food < 3 || chores.foodInChest()) && this.ready('looking for food')) {
+      return { name: 'looking for food', run: () => chores.findFood(this) }
+    }
+    if ((this.manual || this.order) && this.ready('eating') && s.foodCount() && bot.food < (bot.health < 12 ? 18 : this.order ? 10 : 16)) {
       return { name: 'eating', run: () => s.eat() }
     }
 
+    // Half dead and fed: catch a breath before going on
+    if (this.order && !this.manual && bot.health < 10 && bot.food >= 18 && this.ready('healing')) {
+      return { name: 'healing', run: () => this.idle(4000) }
+    }
+
+    if (!this.order && this.queue.length) this.runNext()
     if (this.order) return this.order
     if (this.manual) {
       if (hungry && this.ready('eating')) return { name: 'eating', run: () => s.eat() }
@@ -263,9 +293,10 @@ class Brain {
     }
     if (s.home && overworld && !this.done) {
       const loot = s.loot()
-      const some = loot.diamond + loot.raw_iron > 0
+      const some = Object.values(loot).some(n => n > 0)
       const geared = s.tier('pickaxe') >= 3 && s.hasArmor('chestplate')
-      const enough = loot.diamond >= TRIP.diamond || (geared && loot.raw_iron >= TRIP.raw_iron)
+      const enough = Object.entries(loot).some(([name, n]) =>
+        (name !== 'raw_iron' || geared) && n >= Math.min(TRIP[name] || 32, s.target || Infinity))
       const packed = geared && some && bot.inventory.emptySlotCount() < 4
       // Cross the surface only by day
       add('taking loot to the chest', (enough || packed) && time < 11000, async () => { this.done = await s.deposit() })
@@ -281,7 +312,7 @@ class Brain {
         this.cooldown['going home, it is far'] = Date.now() + 600000
       }
     })
-    add('hunting', s.foodCount() < 3 && bot.food < 17 && !(this.isNight() && bot.food > 6), () => s.hunt(PREY, () => s.foodCount() >= 6))
+    add('hunting', s.foodCount() < 3 && bot.food < 17 && !(this.isNight() && bot.food > 6), () => chores.findFood(this))
 
     const goal = (name, done, run) => add(name, !done, async () => {
       await run()
@@ -318,7 +349,7 @@ class Brain {
     goal('shield', have('shield') || bot.inventory.slots[45], () => s.obtain('shield'))
 
     if (this.done) add('chest is full, waiting at home', s.home, async () => { await s.goHome(); await this.idle(5000) })
-    add('mining ore', !this.done, () => s.mineOres(WANTED))
+    add('mining ore', !this.done, () => GATHER[s.wanted[0]].y === undefined ? s.gather(s.wanted[0], s.count(s.wanted[0]) + 4) : s.mineOres(s.wanted))
 
     if (tasks.length) return tasks[0]
     return { name: 'looking around', run: () => this.idle(rand(3000, 9000)) }
@@ -369,7 +400,8 @@ class Brain {
     const p = bot.nearestEntity(e => e.type === 'player' && e.position.distanceTo(bot.entity.position) < 12)
     if (p) await s.guard(bot.lookAt(p.position.offset(0, 1.6, 0)))
     else await s.guard(bot.look(rand(-Math.PI, Math.PI), rand(-0.3, 0.3)))
-    await s.wait(ms)
+    if (bot.entity.isInWater) bot.setControlState('jump', true) // stay afloat
+    try { await s.wait(ms) } finally { bot.setControlState('jump', false) }
   }
 
   // ---------- orders ----------
@@ -383,6 +415,10 @@ class Brain {
         await this.s.wait(3000)
       }
     })
+  }
+
+  guard (username) {
+    this.setOrder({ name: username ? `guarding ${username}` : 'guarding home', run: () => chores.guard(this, username, HOSTILE) })
   }
 
   // One-off order: the bot returns to its own business afterwards

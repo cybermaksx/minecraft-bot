@@ -7,6 +7,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const rand = (a, b) => a + Math.random() * (b - a)
 
 class Aborted extends Error {}
+const WET = /^(water|kelp|kelp_plant|seagrass|tall_seagrass|bubble_column)$/
 
 // Groups of interchangeable items
 const GROUPS = {
@@ -15,7 +16,8 @@ const GROUPS = {
   stone: /^(cobblestone|cobbled_deepslate|blackstone)$/,
   wool: /_wool$/,
   bed: /_bed$/,
-  coal: /^(coal|charcoal)$/
+  coal: /^(coal|charcoal)$/,
+  door: /^(?!iron).*_door$/
 }
 const matches = (name, want) => GROUPS[want] ? GROUPS[want].test(name) : name === want
 
@@ -30,11 +32,17 @@ const GATHER = {
   raw_iron: { blocks: /^(deepslate_)?iron_ore$/, tier: 2, exposed: true, y: 16 },
   raw_gold: { blocks: /^(deepslate_)?gold_ore$/, tier: 3, exposed: true, y: -16 },
   // -53 is just above the lava lakes, which start at -54
-  diamond: { blocks: /^(deepslate_)?diamond_ore$/, tier: 3, exposed: true, y: -53 }
+  diamond: { blocks: /^(deepslate_)?diamond_ore$/, tier: 3, exposed: true, y: -53 },
+  redstone: { blocks: /^(deepslate_)?redstone_ore$/, tier: 3, exposed: true, y: -53 },
+  lapis_lazuli: { blocks: /^(deepslate_)?lapis_ore$/, tier: 2, exposed: true, y: 0 },
+  raw_copper: { blocks: /^(deepslate_)?copper_ore$/, tier: 2, exposed: true, y: 48 },
+  emerald: { blocks: /^(deepslate_)?emerald_ore$/, tier: 3, exposed: true, y: 80 }
 }
 const SMELT = { iron_ingot: 'raw_iron' }
 const RECIPES = {
   stick: { planks: 2 },
+  torch: { coal: 1, stick: 1 },
+  door: { planks: 6 },
   crafting_table: { planks: 4 },
   furnace: { stone: 8 },
   chest: { planks: 8 },
@@ -67,6 +75,8 @@ class Skills {
     this.log = log
     this.data = bot.registry
     this.bad = new Set() // unreachable blocks
+    this.wanted = ['diamond', 'raw_iron'] // what we carry home
+    this.target = 0 // how many of it, 0 is a full chest
     this.stations = [] // crafting tables and furnaces placed by the bot
     this.heading = rand(0, Math.PI * 2)
     this.resetAbort()
@@ -116,6 +126,19 @@ class Skills {
     this.moves = m
     bot.pathfinder.setMovements(m)
     bot.pathfinder.thinkTimeout = 8000
+    // The pathfinder wants to stand on top of an open door. We only want to walk through it
+    bot.on('path_update', ({ path }) => {
+      for (const node of path) {
+        for (const dy of [-1, 0]) {
+          const b = bot.blockAt(new Vec3(node.x, node.y + dy, node.z).floored(), false)
+          if (!b || !this.isDoor(b) || b.getProperties().half !== 'lower') continue
+          node.x = b.position.x + 0.5
+          node.y = b.position.y
+          node.z = b.position.z + 0.5
+          break
+        }
+      }
+    })
   }
 
   isDoor (b) { return b.name.endsWith('_door') && b.name !== 'iron_door' }
@@ -160,20 +183,90 @@ class Skills {
       .some(([x, y, z]) => /^(water|kelp|kelp_plant|seagrass|tall_seagrass|bubble_column)$/.test(this.bot.blockAt(p.offset(x, y, z), false)?.name))
   }
 
-  // Low on oxygen: swim up, digging through whatever is overhead
+  headUnderWater () {
+    const b = this.bot.blockAt(this.bot.entity.position.offset(0, 1.62, 0), false)
+    return !!b && (WET.test(b.name) || !!b.isWaterlogged)
+  }
+
+  // The solid block around our head, if gravel has buried us
+  buriedIn () {
+    const b = this.bot.blockAt(this.bot.entity.position.offset(0, 1.62, 0), false)
+    return b && b.boundingBox === 'block' && b.diggable && b.shapes.length === 1 && b.shapes[0][4] === 1 && !/glass|leaves|bed$|door$/.test(b.name) ? b : null
+  }
+
+  async digOut () {
+    const { bot } = this
+    for (let i = 0; i < 12; i++) {
+      const block = this.buriedIn()
+      if (!block) return
+      this.log(`buried in ${block.name}, digging out`)
+      const tool = bot.pathfinder.bestHarvestTool(block)
+      if (tool) await this.guard(bot.equip(tool, 'hand'))
+      await this.guard(bot.dig(block, true), 15000)
+      await this.wait(150)
+    }
+  }
+
+  // The shortest swim to a place where the head is in the air, as a list of cells
+  wayToAir () {
+    const start = this.bot.entity.position.floored()
+    const at = p => this.bot.blockAt(p, false)
+    const open = p => { const b = at(p); return b && b.boundingBox === 'empty' && b.name !== 'lava' }
+    const queue = [[start, null]]
+    const seen = new Set([start.toString()])
+    for (let i = 0; i < queue.length && i < 6000; i++) {
+      const [p] = queue[i]
+      const head = p.offset(0, 1, 0)
+      if (/^(air|cave_air)$/.test(at(head)?.name)) {
+        const way = []
+        for (let step = queue[i]; step[1]; step = step[1]) way.unshift(step[0])
+        return way
+      }
+      for (const [x, y, z] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) {
+        const next = p.offset(x, y, z)
+        if (seen.has(next.toString()) || !open(next) || !open(next.offset(0, 1, 0))) continue
+        seen.add(next.toString())
+        queue.push([next, queue[i]])
+      }
+    }
+    return null
+  }
+
+  // Low on oxygen: swim to the nearest air, or dig up if there is no way
   async surface () {
-    this.log('running out of air, swimming up')
+    this.log('running out of air, swimming to the nearest air')
     const { bot } = this
     const end = Date.now() + 25000
     try {
-      while ((bot.oxygenLevel ?? 20) < 18 && Date.now() < end) {
-        bot.setControlState('jump', true)
-        const above = bot.blockAt(bot.entity.position.floored().offset(0, 2, 0))
-        if (above?.boundingBox === 'block' && above.diggable && !this.nearHome(above.position, 14) && !this.inhabited(above.position, 10)) {
-          await this.guard(bot.dig(above, true), 15000).catch(e => { if (e instanceof Aborted) throw e })
+      while (this.headUnderWater() && Date.now() < end) {
+        const way = this.wayToAir()
+        if (way?.length) {
+          // Corners catch us on a diagonal: first the middle of the passage, then along it
+          const p = bot.entity.position
+          const here = p.floored().offset(0.5, 0, 0.5)
+          const next = way[0].offset(0.5, 0, 0.5)
+          let to = next
+          if (next.x !== here.x && Math.abs(here.z - p.z) > 0.15) to = new Vec3(p.x, 0, here.z)
+          else if (next.z !== here.z && Math.abs(here.x - p.x) > 0.15) to = new Vec3(here.x, 0, p.z)
+          const flat = Math.hypot(to.x - p.x, to.z - p.z)
+          if (flat > 0.1) await this.guard(bot.look(Math.atan2(p.x - to.x, p.z - to.z), 0, true))
+          bot.setControlState('forward', flat > 0.1)
+          bot.setControlState('jump', next.y >= here.y)
+          bot.setControlState('sneak', next.y < here.y)
+        } else {
+          bot.setControlState('jump', true)
+          const above = bot.blockAt(bot.entity.position.floored().offset(0, 2, 0))
+          if (above?.boundingBox === 'block' && above.diggable && !this.nearHome(above.position, 14) && !this.inhabited(above.position, 10)) {
+            await this.guard(bot.dig(above, true), 15000).catch(e => { if (e instanceof Aborted) throw e })
+          }
         }
-        await this.wait(200)
+        await this.wait(120)
       }
+      // Hold on to the surface until the lungs are full
+      bot.setControlState('forward', false)
+      bot.setControlState('sneak', false)
+      bot.setControlState('jump', true)
+      await this.wait(1500)
     } finally {
       bot.clearControlStates()
     }
@@ -186,11 +279,12 @@ class Skills {
       const ids = this.data.blocksArray.filter(b => /(_bed|_door)$/.test(b.name)).map(b => b.id)
       this.houses = this.bot.findBlocks({ matching: ids, maxDistance: 64, count: 60 })
     }
-    return this.houses.some(h => Math.hypot(p.x - h.x, p.z - h.z) < radius && Math.abs(p.y - h.y) < 10)
+    return this.houses.some(h => Math.hypot(p.x - h.x, p.z - h.z) < radius && p.y - h.y < 12 && h.y - p.y < 20)
   }
 
   nearHome (p, radius) {
-    return !!this.home && Math.hypot(p.x - this.home.x, p.z - this.home.z) < radius && Math.abs(p.y - this.home.y) < 12
+    return !!this.home && Math.hypot(p.x - this.home.x, p.z - this.home.z) < radius &&
+      p.y - this.home.y < 25 && this.home.y - p.y < 35 // nobody wants a mine under the bedroom
   }
 
   homeDistance () {
@@ -380,16 +474,18 @@ class Skills {
     return top !== null && p.y < top - 4
   }
 
+  // Returns false if we are as high as it gets: it must be a roof
+  async climb () {
+    const p = this.bot.entity.position.clone()
+    const y = this.surfaceY(Math.floor(p.x), Math.floor(p.z))
+    this.log('climbing to the surface')
+    await this.goto(new goals.GoalNear(p.x, y, p.z, 2), 180000)
+    return this.bot.entity.position.distanceTo(p) > 2
+  }
+
   async explore (dist = 48) {
     const p = this.bot.entity.position
-    if (this.underground()) {
-      const y = this.surfaceY(Math.floor(p.x), Math.floor(p.z))
-      this.log('climbing to the surface')
-      const before = p.clone()
-      await this.goto(new goals.GoalNear(p.x, y, p.z, 2), 180000)
-      if (this.bot.entity.position.distanceTo(before) > 2) return
-      // We are as high as it gets, it must be a roof: walk on
-    }
+    if (this.underground() && await this.climb()) return
     this.heading += rand(-0.4, 0.4)
     this.avoidSea(p, dist)
     const x = Math.round(p.x + Math.cos(this.heading) * dist)
@@ -425,8 +521,7 @@ class Skills {
     while (this.homeDistance() > 40 || (this.underground() && this.bot.entity.position.y < h.y - 6)) {
       const p = this.bot.entity.position.clone()
       try {
-        if (this.underground() && p.y < h.y - 6) await this.explore()
-        else {
+        if (!(this.underground() && p.y < h.y - 6 && await this.climb())) {
           const d = this.homeDistance()
           const k = Math.min(1, 48 / d)
           this.log(`walking home, blocks left: ${Math.round(d)}`)
@@ -442,7 +537,11 @@ class Skills {
         await this.goto(new goals.GoalNearXZ(side.x, side.z, 4), 30000).catch(e => { if (e instanceof Aborted) throw e })
       }
     }
-    if (this.bot.entity.position.distanceTo(h) > 3.5) await this.near(h, 2, 90000)
+    for (let i = 0; this.bot.entity.position.distanceTo(h) > 3.5; i++) {
+      try { await this.near(h, 2, 90000) } catch (e) {
+        if (e instanceof Aborted || i > 1) throw e // doors and stairs sometimes need a second try
+      }
+    }
   }
 
   // ---------- gathering ----------
@@ -484,7 +583,10 @@ class Skills {
     try {
       await this.goto(new goals.GoalLookAtBlock(pos, this.bot.world, { reach: 4 }), 45000)
       const now = this.bot.blockAt(pos)
-      if (now && now.type === block.type) await this.dig(now)
+      if (now && now.type === block.type) {
+        await this.dig(now)
+        stats.mined(now.name.replace('deepslate_', ''))
+      }
     } catch (e) {
       if (e instanceof Aborted) throw e
       this.bad.add(pos.toString())
@@ -546,9 +648,15 @@ class Skills {
       await this.goto(new goals.GoalNearXZ(this.home.x + Math.cos(ang) * 50, this.home.z + Math.sin(ang) * 50, 4), 60000)
       return
     }
+    // A mine starts on dry land
+    if (this.bot.entity.isInWater || (!this.underground() && this.sea(p.x, p.z))) return this.explore(32)
     const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]]
     const pick = Math.floor(rand(0, 4))
     this.tunnelDir ??= dirs[pick]
+    // While shallow, do not dig under the sea
+    if (p.y > 40 && this.sea(p.x + this.tunnelDir[0] * 12, p.z + this.tunnelDir[1] * 12)) {
+      this.tunnelDir = dirs.find(([x, z]) => !this.sea(p.x + x * 12, p.z + z * 12)) || this.tunnelDir
+    }
     // Stay within reach of home
     if (this.home && this.homeDistance() > 150) {
       const hx = this.home.x - p.x
@@ -600,7 +708,7 @@ class Skills {
         if (!missing) break
         await this.obtain(missing[0], missing[1])
       }
-      const small = want === 'stick' || want === 'crafting_table'
+      const small = ['stick', 'crafting_table', 'torch'].includes(want)
       const table = small ? null : await this.station('crafting_table')
       if (Object.entries(recipe).some(([ing, c]) => this.count(ing) < c)) continue
       let name = want
@@ -608,6 +716,13 @@ class Skills {
         const by = {}
         for (const i of this.items('wool')) by[i.name] = (by[i.name] || 0) + i.count
         name = Object.keys(by).find(k => by[k] >= 3).replace('_wool', '_bed')
+      }
+      if (want === 'door') { // all planks must be of one wood
+        const by = {}
+        for (const i of this.items('planks')) by[i.name] = (by[i.name] || 0) + i.count
+        const wood = Object.keys(by).find(k => by[k] >= 6)
+        if (!wood) { await this.obtain('planks', this.count('planks') + 4); continue }
+        name = wood.replace('_planks', '_door')
       }
       await this.craft(name, table)
     }
@@ -618,11 +733,16 @@ class Skills {
     const recipe = this.bot.recipesFor(id, null, 1, table)[0]
     if (!recipe) throw new Error(`no recipe or materials for ${name}`)
     await this.pause()
+    const before = this.items(name).reduce((n, i) => n + i.count, 0)
     this.untidy = true
     await this.guard(this.bot.craft(recipe, 1, table || undefined), 15000)
     this.untidy = false
     this.log(`crafted ${name}`)
-    await this.wait(200)
+    // The result may arrive a moment later: count too early and we go looking for more
+    for (let i = 0; i < 20; i++) {
+      await this.wait(100)
+      if (i > 1 && this.items(name).reduce((n, i) => n + i.count, 0) > before) break
+    }
   }
 
   // An interrupted craft leaves ingredients in the grid. Closing the inventory returns them
@@ -878,34 +998,50 @@ class Skills {
   }
 
   loot () {
-    return { diamond: this.count('diamond'), raw_iron: Math.max(0, this.count('raw_iron') - 3) } // keep 3 iron for a spare pickaxe
+    // Keep 3 iron for a spare pickaxe and some wood
+    const keep = { raw_iron: 3, log: 6 }
+    return Object.fromEntries(this.wanted.map(w => [w, Math.max(0, this.count(w) - (keep[w] || 0))]))
   }
 
-  // Store the loot. Returns true once the chest is full of it
-  async deposit () {
+  // Go to the home chest, open it, do the work and remember what is inside
+  async withChest (work) {
     const block = await this.homeChest()
     const box = await this.guard(this.bot.openContainer(block), 10000)
-    const isLoot = i => /^(diamond|raw_iron|iron_ingot)$/.test(i.name)
-    const size = box.inventoryStart
-    const left = name => (size - box.containerItems().length) * 64 +
-      box.containerItems().filter(i => i.name === name).reduce((n, i) => n + 64 - i.count, 0)
-    let full, mine
     try {
-      for (const [name, have] of Object.entries(this.loot())) {
-        const n = Math.min(have, left(name))
-        if (n <= 0) continue
-        await this.guard(box.deposit(this.data.itemsByName[name].id, null, n), 20000)
-        this.log(`stored in chest: ${name} ×${n}`)
-        await this.pause()
-      }
-      const sum = name => box.containerItems().filter(i => i.name === name).reduce((n, i) => n + i.count, 0)
-      stats.stored(sum('diamond'), sum('raw_iron') + sum('iron_ingot'))
-      this.log(`chest: diamonds ${sum('diamond')}, iron ${sum('raw_iron') + sum('iron_ingot')}, free slots ${size - box.containerItems().length}`)
-      full = left('diamond') === 0 && left('raw_iron') === 0
-      mine = box.containerItems().filter(isLoot).length > 0
+      await this.wait(300)
+      return await work(box)
     } finally {
+      const items = {}
+      for (const i of box.containerItems()) items[i.name] = (items[i.name] || 0) + i.count
+      stats.sawChest(items, box.inventoryStart - box.containerItems().length)
       box.close()
     }
+  }
+
+  // Store the loot. Returns true once the chest is full of it, or the goal is reached
+  async deposit () {
+    let full, mine
+    await this.withChest(async box => {
+      const isLoot = i => this.wanted.some(w => matches(i.name, w)) || i.name === 'iron_ingot'
+      const size = box.inventoryStart
+      const sum = name => box.containerItems().filter(i => matches(i.name, name)).reduce((n, i) => n + i.count, 0)
+      const left = name => (size - box.containerItems().length) * 64 +
+        box.containerItems().filter(i => matches(i.name, name)).reduce((n, i) => n + 64 - i.count, 0)
+      for (const [want, have] of Object.entries(this.loot())) {
+        let rest = Math.min(have, left(want))
+        for (const i of this.items(want)) {
+          const n = Math.min(rest, i.count)
+          if (n <= 0) break
+          await this.guard(box.deposit(i.type, null, n), 20000)
+          this.log(`stored in chest: ${i.name} ×${n}`)
+          rest -= n
+          await this.pause()
+        }
+      }
+      this.log(`chest: diamonds ${sum('diamond')}, iron ${sum('raw_iron') + sum('iron_ingot')}, free slots ${size - box.containerItems().length}`)
+      full = this.wanted.every(w => left(w) === 0) || (this.target > 0 && sum(this.wanted[0]) >= this.target)
+      mine = box.containerItems().some(isLoot)
+    })
     if (full && !mine) { // full of other people's things, need another one
       this.bad.add(this.chest.toString())
       this.chest = null
@@ -960,4 +1096,4 @@ class Skills {
 
 const KNOWN = [...Object.keys(GATHER), ...Object.keys(SMELT), 'planks', 'wool', ...Object.keys(RECIPES)]
 
-module.exports = { KNOWN, matches, Skills, Aborted, PREY, RAW_MEAT, sleep, rand }
+module.exports = { GATHER, KNOWN, matches, Skills, Aborted, PREY, RAW_MEAT, sleep, rand }

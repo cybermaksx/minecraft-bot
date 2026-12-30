@@ -1,6 +1,7 @@
 // What an AI agent can see and do. mcp_server.py turns this into MCP tools.
 // The agent makes plans; the brain keeps its reflexes: air, fights, food.
 const { Vec3 } = require('vec3')
+const chores = require('./chores')
 const commands = require('./commands')
 const { Builder } = require('./build')
 const { KNOWN, PREY, RAW_MEAT, sleep } = require('./skills')
@@ -98,6 +99,7 @@ function look ({ bot, brain, recent }) {
     underground: s.underground(),
     standing_on: bot.blockAt(me.offset(0, -0.5, 0))?.name,
     home: s.home ? xyz(s.home) : null,
+    chest: chores.chestReport(),
     holding: bot.heldItem?.name || null,
     worn,
     inventory,
@@ -200,6 +202,17 @@ const ACTIONS = {
     needHome(s)
     return ['taking loot to the chest', async () => { brain.done = await s.deposit() }]
   },
+  store ({ s, brain }) {
+    needHome(s)
+    return ['storing everything spare', () => chores.store(brain)]
+  },
+  take ({ s, brain }, args) {
+    needHome(s)
+    const item = word(args.item, 'item')
+    const n = count(args.count)
+    return [`taking ${item} from the chest`, () => chores.take(brain, item, n)]
+  },
+  farm: ({ brain }) => ['farming', () => chores.farm(brain)],
   shelter ({ s, brain }) {
     if (!brain.isNight()) throw new Error('it is day, no need to hide')
     return ['waiting out the night', () => s.shelter(() => brain.isNight())]

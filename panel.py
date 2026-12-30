@@ -43,18 +43,13 @@ TAGLINES = [
 ]
 
 HELP = [
-    "start               launch the bot            shutdown       leave the server and stop",
-    "status              what it is doing          inv            inventory",
-    "stop                stand still               go             resume its own plan",
-    "get <item> [n]      e.g. get raw_iron 5       drop <item>    throw items out",
-    "come <player>       walk to a player          follow <player>",
-    "goto <x> <y> <z>    walk to coordinates       goto home      walk to the home bed",
-    "deposit             take loot to the home chest",
-    "home                save the nearest bed      say <text>     write to the game chat",
-    "watch               the real Minecraft through its eyes",
-    "watch browser       a simple picture          watch outside  same, from next to the bot",
-    "/<command>          any server command as the bot's player: /tp, /give, /time set day",
-    "help                this list                 exit           close the panel, bot keeps playing",
+    "WATCH   status   why: what and what for   where: places   stats   inv   chest   watch   watch browser / outside",
+    "RULE    start   shutdown   stop: freeze   go: resume its own plan   queue <a>; <b>; <c>   queue clear",
+    "WORK    mine <ore> [n]   get <item> [n]   farm   light: torches at home   house [5|7|9]   goal <item> <n> / reset",
+    "THINGS  take <item> [n]   store: all spare   deposit: loot   give <player> <item> [n]   drop <item>",
+    "MOVE    goto <x> <y> <z> / home / <mark>   mark <name>   marks   unmark <name>   come / follow / guard <player>",
+    "HOME    home: this bed is home now   guard: protect home   OTHER  say <text>   dance   roast",
+    "/<command> any server command as the bot's player: /tp, /time set day     exit: close the panel, the bot plays on",
     "PgUp/PgDn scroll the log, Up/Down recall commands",
 ]
 
@@ -128,13 +123,14 @@ def open_camera():
         return "opening Minecraft. The first time it downloads the game, progress is in camera.log"
 
 
-COMMANDS = ("start shutdown status inv stop go get drop come follow goto deposit home say watch help exit").split()
+COMMANDS = ("start shutdown status inv stop go get drop come follow goto deposit home say watch help exit "
+            "why where stats chest mine take store give guard farm light house queue mark marks unmark goal dance roast").split()
 
 
 def execute(cmd):
     cmd = cmd.lstrip("!")
     # A slash out of habit. /stop especially: for an operator it would shut down the whole server
-    if cmd.startswith("/") and cmd[1:].split(" ")[0].lower() in set(COMMANDS) - {"say", "help", "home"}:
+    if cmd.startswith("/") and cmd[1:].split(" ")[0].lower() in set(COMMANDS) - {"say", "help", "home", "give"}:
         cmd = cmd[1:]
     word = cmd.split(" ")[0].lower()
     if word not in COMMANDS and not cmd.startswith("/"):

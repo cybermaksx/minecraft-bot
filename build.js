@@ -17,7 +17,7 @@ function expand (parts, registry) {
   const plan = new Map()
   for (const { item, from, to = from, hollow = false, facing } of parts) {
     if (typeof item !== 'string' || !/^[a-z0-9_]{1,64}$/.test(item)) throw new Error('item must look like oak_planks')
-    if (!['air', 'planks', 'log', 'stone', 'wool'].includes(item) && !registry.itemsByName[item]) throw new Error(`no such block: ${item}`)
+    if (!['air', 'planks', 'log', 'stone', 'wool', 'door'].includes(item) && !registry.itemsByName[item]) throw new Error(`no such block: ${item}`)
     for (const p of [from, to]) {
       if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isInteger)) throw new Error('from and to must be [x, y, z] of whole numbers')
     }
@@ -49,7 +49,7 @@ class Builder {
     if (item !== 'air') return same(b.name, item)
     // The upper half of a door belongs to the block below
     const below = this.plan.get(pos.offset(0, -1, 0).toString())
-    return air(b) || (/_door$/.test(b.name) && below?.item === b.name)
+    return air(b) || (/_door$/.test(b.name) && below && same(b.name, below.item))
   }
 
   left () { return [...this.plan.values()].filter(c => !this.ready(c)) }
@@ -124,13 +124,13 @@ class Builder {
     await s.pickup(pos, 3)
   }
 
-  async put ({ pos, item, facing }) {
+  async put ({ pos, item, facing }, patience = 60000) {
     const { bot, s } = this
     if (!s.count(item)) throw new Error(`no ${item} in the inventory`)
     const refs = () => FACES.filter(f => bot.blockAt(pos.plus(f))?.boundingBox === 'block')
     if (!refs().length) throw new Error('nothing to attach the block to')
     const goal = new goals.GoalPlaceBlock(pos, bot.world, { range: 4, faces: refs(), facing })
-    await s.goto(goal, 60000)
+    await s.goto(goal, patience)
     const now = bot.blockAt(pos)
     if (!replaceable(now)) throw new Error(`the spot is taken by ${now.name}`)
     const face = goal.getFaceAndRef(bot.entity.position.offset(0, 1.6, 0))?.face || refs()[0]
