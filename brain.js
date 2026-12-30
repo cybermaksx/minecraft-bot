@@ -150,6 +150,12 @@ class Brain {
       if (this.drowning() || this.threat()) this.s.abort('threat')
     }, 400)
     if (!this.s.home) this.setHome(12) || this.log('no bed nearby')
+    // The owner played and left us in a house far from the one we know: a bed with a chest is a home
+    else if (this.s.homeDistance() > 200) {
+      const bed = this.s.findBlock(/_bed$/, { distance: 12 })
+      const ids = ['chest', 'barrel'].map(n => this.bot.registry.blocksByName[n].id)
+      if (bed && this.bot.findBlocks({ point: bed.position, matching: ids, maxDistance: 10, count: 1 }).length) this.setHome(12)
+    }
     this.loop()
   }
 

@@ -86,7 +86,7 @@ class Skills {
     }
     // Never expose lava or touch anything near home
     this.building = null // the plan while building: walls are not a shortcut, scaffolding is fine
-    m.exclusionAreasBreak.push(b => this.nearLava(b.position) || this.nearHome(b.position, 14) || this.building?.has(b.position.toString()) ? 100 : 0)
+    m.exclusionAreasBreak.push(b => this.nearLava(b.position) || this.nearHome(b.position, 14) || this.inhabited(b.position, 10) || this.building?.has(b.position.toString()) ? 100 : 0)
     m.exclusionAreasPlace.push(b => (this.building ? this.building.has(b.position.toString()) : this.nearHome(b.position, 14)) ? 100 : 0)
     // Wooden doors are passable for the pathfinder; useDoors opens them
     const getBlock = m.getBlock.bind(m)
@@ -165,7 +165,7 @@ class Skills {
       while ((bot.oxygenLevel ?? 20) < 18 && Date.now() < end) {
         bot.setControlState('jump', true)
         const above = bot.blockAt(bot.entity.position.floored().offset(0, 2, 0))
-        if (above?.boundingBox === 'block' && above.diggable && !this.nearHome(above.position, 14)) {
+        if (above?.boundingBox === 'block' && above.diggable && !this.nearHome(above.position, 14) && !this.inhabited(above.position, 10)) {
           await this.guard(bot.dig(above, true), 15000).catch(e => { if (e instanceof Aborted) throw e })
         }
         await this.wait(200)
@@ -173,6 +173,16 @@ class Skills {
     } finally {
       bot.clearControlStates()
     }
+  }
+
+  // Somebody lives where there are beds and doors, even if we do not know whose home it is
+  inhabited (p, radius) {
+    if (Date.now() - (this.housesAt || 0) > 3000) {
+      this.housesAt = Date.now()
+      const ids = this.data.blocksArray.filter(b => /(_bed|_door)$/.test(b.name)).map(b => b.id)
+      this.houses = this.bot.findBlocks({ matching: ids, maxDistance: 64, count: 60 })
+    }
+    return this.houses.some(h => Math.hypot(p.x - h.x, p.z - h.z) < radius && Math.abs(p.y - h.y) < 10)
   }
 
   nearHome (p, radius) {
@@ -403,7 +413,7 @@ class Skills {
     const ids = this.data.blocksArray.filter(b => regex.test(b.name)).map(b => b.id)
     const found = this.bot.findBlocks({ matching: ids, maxDistance: distance, count: 64 })
       .filter(p => !this.bad.has(p.toString()) && (!exposed || this.exposed(p)) &&
-        (!gather || (this.natural(p) && !this.nearHome(p, 30) && !this.nearLava(p) && !this.nearWater(p))))
+        (!gather || (this.natural(p) && !this.nearHome(p, 30) && !this.inhabited(p, 20) && !this.nearLava(p) && !this.nearWater(p))))
     return found.length ? this.bot.blockAt(found[0]) : null
   }
 
@@ -448,7 +458,7 @@ class Skills {
       if (this.tier('pickaxe') < src.tier) await this.obtain(TIER_PICK[src.tier], 1)
       const block = this.findBlock(src.blocks, { exposed: src.exposed, gather: true })
       if (block) {
-        this.log(`mining ${block.name} (${this.count(want)}/${n})`)
+        this.log(`mining ${block.name} at ${block.position} (${this.count(want)}/${n})`)
         if (await this.mineBlock(block)) { misses = 0; continue }
       } else if (src.y !== undefined) {
         await this.tunnel(src.y)
@@ -619,7 +629,7 @@ class Skills {
     let ground = spot()
     if (!ground) { // cramped: dig a niche in the wall
       const me = this.bot.entity.position.floored()
-      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [x, z] of this.nearHome(me, 14) || this.inhabited(me, 10) ? [] : [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const side = this.bot.blockAt(me.offset(x, 0, z))
         if (tried.has(me.offset(x, 0, z).toString())) continue
         if (solid(side) && solid(this.bot.blockAt(me.offset(x, -1, z)))) {

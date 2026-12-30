@@ -216,7 +216,7 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 
 **Is this cheating?** Many public servers ban bots. Use it on your own server or where bots are allowed.
 
-**Will it eat my log cabin?** It leaves everything around its bed alone. It also knows that a tree
+**Will it eat my log cabin?** It leaves everything around any bed or door alone, its own or yours. It also knows that a tree
 has leaves and a wall does not. This took longer to figure out than we would like to admit.
 
 **Why not just play the game?** Sir, this is a vibegaming repository.
