@@ -3,6 +3,7 @@ const { pathfinder } = require('mineflayer-pathfinder')
 const { Brain } = require('./brain')
 const commands = require('./commands')
 const control = require('./control')
+const mirror = require('./mirror')
 const stats = require('./stats')
 const viewer = require('./viewer')
 
@@ -30,6 +31,7 @@ function connect () {
     version: env.VERSION || false
   })
   bot.loadPlugin(pathfinder)
+  mirror.follow(bot)
   brain = null
   let ended = false
 

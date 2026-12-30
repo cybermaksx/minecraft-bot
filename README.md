@@ -109,8 +109,8 @@ a panel is too much gaming.
 | --- | --- |
 | `start` / `shutdown` | begin vibegaming / touch grass |
 | `status`, `inv` | what it's doing / what's in its pockets |
-| `watch` | open the game in a browser and see through the bot's eyes |
-| `watch outside` | same, but from a camera next to the bot, like a nature documentary |
+| `watch` | open the real Minecraft and see through the bot's eyes |
+| `watch browser`, `watch outside` | a simpler picture in the browser: its eyes / a camera next to it |
 | `stop` / `go` | stand still, *not even defending itself* / resume its own plan |
 | `get <item> [n]` | `get raw_iron 5`: you ask, it suffers |
 | `drop <item>` | throw matching items on the floor |
@@ -171,23 +171,25 @@ write there, so don't give it other powerful tools in the same session. `stop` i
 
 ## Spectator sport
 
-`watch` opens `localhost:3007` with a live 3D view, so you can now watch a bot play a game
-you own but do not play. Peak vibegaming.
+`watch` opens the real Minecraft and shows the game through the bot's eyes: its hand, its hearts, its pockets,
+its questionable decisions. You own the game, you see the game, you do not play the game. Peak vibegaming.
 
-![The bot in its mine, looking at a burning furnace](docs/watch.jpg)
+![The real Minecraft window showing what the bot sees, with a pig](docs/real.jpg)
 
-*Real footage. It is waiting for iron to smelt. So are you.*
+*The pig does not know yet.*
 
-It is drawn by [prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer), which understands
-Minecraft up to 1.21.4. For newer servers use ViaProxy with `VERSION=1.20.1`, as above. Newer blocks show up as
-their older cousins, some mobs are missing, and there is no inventory or sound. The window is only
-reachable from your own computer.
+No second account and no operator rights: nothing extra joins the server. The bot copies the packets it receives to a
+window on your own computer (`mirror.js`), and whatever you press there goes nowhere. You cannot help it. Nobody can.
 
-`watch` prefers Brave, Chromium or Chrome. LibreWolf turns WebGL off for privacy, so there you would be
-watching a very private nothing. Set the `BROWSER` environment variable to choose a browser yourself.
+The first `watch` downloads the official client from Mojang into `camera/` (about 600 MB, or it borrows the files from
+a launcher you already have). It needs Java 17+. The window has the version the bot speaks, so with ViaProxy and
+`VERSION=1.20.1` newer blocks and mobs look like their older cousins. Chests and crafting tables do not open on screen.
+If the bot program itself was restarted, go back to the server list and pick "The bot's eyes".
 
-The viewer is an optional dependency of about 370 MB, mostly textures. Skip it with
-`npm install --omit=optional` if you prefer to suffer in text.
+No Java, no problem: `watch browser` draws a simpler picture at `localhost:3007` with
+[prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer) (up to 1.21.4), and `watch outside` puts the camera
+next to the bot, like a nature documentary. It wants a browser with WebGL, so not LibreWolf. This viewer is an optional
+dependency of about 370 MB, skip it with `npm install --omit=optional`.
 
 ## Home sweet home
 
@@ -201,7 +203,8 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 - `skills.js`: actually does it
 - `bot.js`: connects, chats, reconnects after being kicked. Persistent, like your ex
 - `commands.js`, `control.js`: how you yell at it
-- `viewer.js`: the window you stare at instead of playing
+- `mirror.js`, `camera.py`: the window you stare at instead of playing
+- `viewer.js`: the budget version of that window, in a browser
 - `stats.js`: remembers every death. Never forgives
 - `panel.py`: where you yell at it
 - `build.js`: lays bricks

@@ -8,6 +8,7 @@
 import argparse
 import curses
 import difflib
+import fcntl
 import json
 import math
 import os
@@ -49,7 +50,8 @@ HELP = [
     "come <player>       walk to a player          follow <player>",
     "goto <x> <y> <z>    walk to coordinates       deposit        take loot to the home chest",
     "home                save the nearest bed      say <text>     write to the game chat",
-    "watch               see through its eyes      watch outside  camera next to the bot",
+    "watch               the real Minecraft through its eyes",
+    "watch browser       a simple picture          watch outside  same, from next to the bot",
     "/<command>          any server command as the bot's player: /tp, /give, /time set day",
     "help                this list                 exit           close the panel, bot keeps playing",
     "PgUp/PgDn scroll the log, Up/Down recall commands",
@@ -98,6 +100,33 @@ def open_viewer(url):
     webbrowser.open(url)
 
 
+def camera_open():
+    """camera.py holds a lock while its window is open."""
+    try:
+        with (ROOT / "camera/lock").open() as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return False
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
+def open_camera():
+    if camera_open():
+        return "the window is already open"
+    if not running():
+        return "the bot is not running, type: start"
+    with (ROOT / "camera.log").open("w") as out:
+        process = subprocess.Popen([sys.executable, str(ROOT / "camera.py")], cwd=ROOT, stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=out, start_new_session=True)
+    try:
+        process.wait(3)
+        return (ROOT / "camera.log").read_text().strip() or "the window did not open"
+    except subprocess.TimeoutExpired:
+        return "opening Minecraft. The first time it downloads the game, progress is in camera.log"
+
+
 COMMANDS = ("start shutdown status inv stop go get drop come follow goto deposit home say watch help exit").split()
 
 
@@ -109,6 +138,10 @@ def execute(cmd):
         return f"unknown command, did you mean: {close[0]}" if close else "unknown command, type: help"
     if cmd == "start":
         return start_bot()
+    if cmd == "watch":
+        return open_camera()
+    if cmd == "watch browser":
+        cmd = "watch"
     try:
         answer = request(cmd)
         if answer.get("url"):

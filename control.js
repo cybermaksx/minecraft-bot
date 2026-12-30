@@ -6,6 +6,7 @@ const fs = require('fs')
 const path = require('path')
 const agent = require('./agent')
 const commands = require('./commands')
+const mirror = require('./mirror')
 const viewer = require('./viewer')
 
 const SOCKET = path.join(__dirname, 'control.sock')
@@ -28,6 +29,7 @@ function listen ({ state, shutdown, log, recent }) {
           const { bot, brain } = state()
           if (action) out = await agent.handle({ bot, brain, recent, log }, action, args || {})
           else if (cmd === ':status') out = { status: commands.status(bot, brain) }
+          else if (cmd === ':mirror') out = await mirror.open(bot)
           else if (/^watch( outside)?$/.test(cmd)) out = await viewer.watch(bot, cmd !== 'watch outside')
           else if (/^\/\S/.test(cmd)) {
             // A server command, straight from the human. Arguments may hold a password, keep them out of the log

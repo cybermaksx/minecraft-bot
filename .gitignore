@@ -7,3 +7,4 @@ home.json
 __pycache__/
 stats.json
 progress.csv
+camera/
