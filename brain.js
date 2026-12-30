@@ -39,15 +39,17 @@ class Brain {
     this.current = 'looking around'
     this.cooldown = {} // failed tasks are postponed
     this.loadHome()
-    // We respawn at our bed, which tells us where home is
-    bot.on('respawn', () => setTimeout(() => {
-      if (this.alive && !this.s.home && this.deathAt && bot.entity) this.setHome(5)
-    }, 3000))
+    this.drops = [] // where we died and what is lying there: { pos, at, worth, tries }
+    this.settling = false
+    bot.on('respawn', () => { if (this.died) this.settle() })
     bot.on('death', () => {
-      this.deathPos = bot.entity.position.clone()
-      this.deathAt = Date.now()
+      const pos = bot.entity.position.clone()
+      this.died = true
+      // Dying with empty pockets must not erase the memory of the full ones
+      if (this.worth > 0) this.drops.push({ pos, at: Date.now(), worth: this.worth, tries: 0 })
+      this.worth = this.counted = 0
       const deaths = stats.died()
-      this.log(`died at ${this.deathPos.floored()}, death #${deaths}: ${EPITAPHS[deaths % EPITAPHS.length]}`)
+      this.log(`died at ${pos.floored()}, death #${deaths}: ${EPITAPHS[deaths % EPITAPHS.length]}`)
       this.s.stations = []
       if (this.manual) this.setOrder(null, 'failed', 'the bot died')
       this.s.abort('death')
@@ -67,10 +69,48 @@ class Brain {
     this.log(this.s.home ? `home bed: ${this.s.home}` : 'home bed is unknown')
   }
 
+  // We respawn at our bed. If it is not the one we know, the owner has moved
+  async settle () {
+    this.died = false
+    this.settling = true // stand still until we know whose walls are around
+    try {
+      await sleep(2500)
+      if (!this.alive || !this.bot.entity) return
+      const { home } = this.s
+      const here = this.bot.entity.position
+      if (!home || home.distanceTo(here) > 50) this.setHome(4)
+    } finally {
+      this.settling = false
+    }
+  }
+
+  // How much we would miss what we carry
+  value () {
+    return this.bot.inventory.slots.reduce((sum, i) => {
+      if (!i) return sum
+      if (/^(diamond|netherite)/.test(i.name)) return sum + 10 * (i.name === 'diamond' ? i.count : 3)
+      if (/^(iron_|raw_iron|shield)/.test(i.name)) return sum + (/^(raw_iron|iron_ingot)$/.test(i.name) ? i.count : 6)
+      return sum + (/^stone_(pickaxe|sword|axe)$/.test(i.name) ? 2 : 0)
+    }, 0)
+  }
+
+  // The best heap within reach that has not despawned yet
+  drop () {
+    this.drops = this.drops.filter(d => Date.now() - d.at < 240000 && d.tries < 3)
+    return this.drops.filter(d => d.pos.distanceTo(this.bot.entity.position) < 200).sort((a, b) => b.worth - a.worth)[0]
+  }
+
   // Remember the nearest bed as home
   setHome (distance) {
     const bed = this.s.findBlock(/_bed$/, { distance })
     if (!bed) return null
+    const old = this.s.home
+    if (old && old.distanceTo(bed.position) > 50) {
+      this.log(`moving house, the old one is at ${old}, its chest had: diamonds ${stats.get().diamond}, iron ${stats.get().iron}`)
+      stats.stored(0, 0)
+      this.s.chest = null
+      this.done = false
+    }
     this.s.home = bed.position
     fs.writeFileSync(HOME_FILE, JSON.stringify([bed.position.x, bed.position.y, bed.position.z]))
     this.log(`home bed saved: ${bed.position}`)
@@ -101,7 +141,12 @@ class Brain {
 
   start () {
     this.watch = setInterval(() => {
-      if (this.reflex || this.paused || !this.bot.entity || this.bot.health <= 0) return
+      if (!this.bot.entity || this.bot.health <= 0) return
+      // The pockets may be emptied a moment before we learn about the death: keep the last two values
+      const now = this.value()
+      this.worth = Math.max(now, this.counted || 0)
+      this.counted = now
+      if (this.reflex || this.paused) return
       if (this.drowning() || this.threat()) this.s.abort('threat')
     }, 400)
     if (!this.s.home) this.setHome(12) || this.log('no bed nearby')
@@ -138,7 +183,7 @@ class Brain {
   async loop () {
     while (this.alive) {
       this.s.resetAbort()
-      if (this.bot.health <= 0) { await sleep(500); continue }
+      if (this.bot.health <= 0 || this.settling) { await sleep(300); continue }
       const task = this.choose()
       if (task.name !== this.current) this.log(`→ ${task.name}`)
       this.current = task.name
@@ -191,8 +236,8 @@ class Brain {
     const add = (name, when, run) => { if (when && this.ready(name)) tasks.push({ name, run }) }
 
     add('eating', hungry, () => s.eat())
-    add('returning for my items', this.deathPos && Date.now() - this.deathAt < 240000 &&
-      this.deathPos.distanceTo(bot.entity.position) < 200, () => this.recover())
+    const heap = this.drop()
+    add('returning for my items', heap, () => this.recover(heap))
 
     add('healing', bot.health < 14 && bot.food >= 18, () => this.idle(4000))
 
@@ -221,6 +266,15 @@ class Brain {
     }
 
     add('putting on armor', this.armorWaiting(), () => s.equipArmor())
+    // Lost far away: arm ourselves first, then walk
+    add('going home, it is far', s.home && overworld && s.homeDistance() > 200 && time < 9000 &&
+      s.tier('pickaxe') >= 2 && s.tier('sword') >= 2 && s.foodCount() >= 3, async () => {
+      try { await s.goHome() } catch (e) {
+        if (e instanceof Aborted) throw e
+        this.log(`${e.message}, trying again in 10 minutes`)
+        this.cooldown['going home, it is far'] = Date.now() + 600000
+      }
+    })
     add('hunting', s.foodCount() < 3 && bot.food < 17 && !(this.isNight() && bot.food > 6), () => s.hunt(PREY, () => s.foodCount() >= 6))
 
     const goal = (name, done, run) => add(name, !done, async () => {
@@ -291,15 +345,14 @@ class Brain {
     }
   }
 
-  async recover () {
-    const pos = this.deathPos
+  async recover (heap) {
     try {
-      await this.s.near(pos, 2, 300000)
-      await this.s.pickup(pos, 12)
+      await this.s.travel(heap.pos)
+      await this.s.pickup(heap.pos, 12)
       this.log('visited the death spot and picked up whatever was left')
-      this.deathPos = null
+      this.drops = this.drops.filter(d => d !== heap)
     } catch (e) {
-      if (!(e instanceof Aborted)) this.deathPos = null // a fight interrupts the trip but does not cancel it
+      if (!(e instanceof Aborted)) heap.tries++ // a fight interrupts the trip but does not count
       throw e
     }
   }

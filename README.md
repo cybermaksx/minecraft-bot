@@ -118,7 +118,7 @@ a panel is too much gaming.
 | `goto <x> <y> <z>` | walk there |
 | `deposit` | carry the loot to the home chest |
 | `home` | "this bed is my bed now" |
-| `/<command>` | any server command, as the bot's player: `/tp`, `/give`, `/time set day`. Whether it works depends on its rights |
+| `/<command>` | any server command, as the bot's player: `/tp`, `/give`, `/time set day`. Whether it works depends on its rights. `/stop` stops the bot, not the server. You're welcome |
 | `say <text>` | talk in chat, pretend you're there |
 | `exit` | close the panel, the bot keeps grinding |
 
@@ -193,7 +193,8 @@ dependency of about 370 MB, skip it with `npm install --omit=optional`.
 
 ## Home sweet home
 
-Home is the bed it respawns at, stored in `home.json` (or set `BED=x,y,z` in `.env`).
+Home is the bed it respawns at, stored in `home.json` (or set `BED=x,y,z` in `.env`). Moved house? Sleep in the new bed:
+after its next death, which is never far away, the bot wakes up there and notices. Or type `home` when it stands next to the bed.
 Loot goes into a chest or barrel within 10 blocks of the bed. No chest? It crafts one.
 Yes, if your roommate's chest is there, your roommate just got richer.
 
@@ -215,8 +216,8 @@ Yes, if your roommate's chest is there, your roommate just got richer.
 
 **Is this cheating?** Many public servers ban bots. Use it on your own server or where bots are allowed.
 
-**Will it eat my log cabin?** It leaves everything around its bed alone. Any other log cabin is,
-from its point of view, a very organized forest.
+**Will it eat my log cabin?** It leaves everything around its bed alone. It also knows that a tree
+has leaves and a wall does not. This took longer to figure out than we would like to admit.
 
 **Why not just play the game?** Sir, this is a vibegaming repository.
 

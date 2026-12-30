@@ -132,6 +132,9 @@ COMMANDS = ("start shutdown status inv stop go get drop come follow goto deposit
 
 def execute(cmd):
     cmd = cmd.lstrip("!")
+    # A slash out of habit. /stop especially: for an operator it would shut down the whole server
+    if cmd.startswith("/") and cmd[1:].split(" ")[0].lower() in set(COMMANDS) - {"say", "help", "home"}:
+        cmd = cmd[1:]
     word = cmd.split(" ")[0].lower()
     if word not in COMMANDS and not cmd.startswith("/"):
         close = difflib.get_close_matches(word, COMMANDS, 1)

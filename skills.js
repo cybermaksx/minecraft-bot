@@ -22,7 +22,8 @@ const matches = (name, want) => GROUPS[want] ? GROUPS[want].test(name) : name ==
 // What is mined from which blocks: blocks, minimum pickaxe tier, exposed only, mining level
 const GATHER = {
   log: { blocks: GROUPS.log, tier: 0 },
-  stone: { blocks: /^(stone|cobblestone|deepslate|cobbled_deepslate)$/, tier: 1 },
+  // No cobblestone: where it lies in the open, somebody has put it there
+  stone: { blocks: /^(stone|deepslate)$/, tier: 1 },
   dirt: { blocks: /^(dirt|grass_block)$/, tier: 0, exposed: true },
   sand: { blocks: /^sand$/, tier: 0, exposed: true },
   coal: { blocks: /^(deepslate_)?coal_ore$/, tier: 1, exposed: true, y: 45 },
@@ -319,8 +320,10 @@ class Skills {
     if (this.underground()) {
       const y = this.surfaceY(Math.floor(p.x), Math.floor(p.z))
       this.log('climbing to the surface')
-      await this.goto(new goals.GoalNear(p.x, y, p.z, 4), 180000)
-      return
+      const before = p.clone()
+      await this.goto(new goals.GoalNear(p.x, y, p.z, 2), 180000)
+      if (this.bot.entity.position.distanceTo(before) > 2) return
+      // We are as high as it gets, it must be a roof: walk on
     }
     this.heading += rand(-0.4, 0.4)
     const x = Math.round(p.x + Math.cos(this.heading) * dist)
@@ -332,6 +335,21 @@ class Skills {
       if (e instanceof Aborted) throw e
       this.heading += rand(1, 2.5) // blocked, turn away
       await this.wait(1500)
+    }
+  }
+
+  // A long way in short steps: the pathfinder gives up on distant goals
+  async travel (to) {
+    for (let fails = 0; ;) {
+      const p = this.bot.entity.position.clone()
+      const d = Math.hypot(to.x - p.x, to.z - p.z)
+      if (d < 40) return this.near(to, 2, 120000)
+      try {
+        await this.goto(new goals.GoalNearXZ(p.x + (to.x - p.x) * 32 / d, p.z + (to.z - p.z) * 32 / d, 5), 60000)
+      } catch (e) {
+        if (e instanceof Aborted) throw e
+      }
+      if (this.bot.entity.position.distanceTo(p) < 5 && ++fails > 3) throw new Error('cannot get there')
     }
   }
 
@@ -369,11 +387,23 @@ class Skills {
     })
   }
 
+  // A log is a tree only if there are leaves on top. Otherwise it is somebody's wall
+  natural (pos) {
+    const log = b => b && GROUPS.log.test(b.name)
+    if (!log(this.bot.blockAt(pos, false))) return true
+    let top = pos
+    for (let i = 0; i < 30 && log(this.bot.blockAt(top.offset(0, 1, 0), false)); i++) top = top.offset(0, 1, 0)
+    for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) for (let y = 0; y <= 1; y++) {
+      if (/_leaves$|wart_block$/.test(this.bot.blockAt(top.offset(x, y, z), false)?.name)) return true
+    }
+    return false
+  }
+
   findBlock (regex, { exposed = false, distance = 48, gather = false } = {}) {
     const ids = this.data.blocksArray.filter(b => regex.test(b.name)).map(b => b.id)
     const found = this.bot.findBlocks({ matching: ids, maxDistance: distance, count: 64 })
       .filter(p => !this.bad.has(p.toString()) && (!exposed || this.exposed(p)) &&
-        (!gather || (!this.nearHome(p, 30) && !this.nearLava(p) && !this.nearWater(p))))
+        (!gather || (this.natural(p) && !this.nearHome(p, 30) && !this.nearLava(p) && !this.nearWater(p))))
     return found.length ? this.bot.blockAt(found[0]) : null
   }
 
