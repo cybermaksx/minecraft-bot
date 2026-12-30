@@ -1,7 +1,7 @@
 // Commands shared by the in-game chat (!command) and the control panel.
 const stats = require('./stats')
 
-const HELP = 'status | stop | go | come | follow <player> | goto <x> <y> <z> | get <item> [n] | drop <item> | deposit | inv | home | say <text>'
+const HELP = 'status | stop | go | come | follow <player> | goto <x> <y> <z> | goto home | get <item> [n] | drop <item> | deposit | inv | home | say <text>'
 
 // The road from punching trees to being rich. Dying sends you back to the start.
 function road ({ s, done }) {
@@ -69,8 +69,13 @@ function run (bot, brain, line, user = null) {
       return `on my way to ${name}`
     }
     case 'goto': {
+      if (args.at(-1)?.toLowerCase() === 'home') {
+        if (!brain.s.home) return 'home bed is unknown'
+        brain.once('going home', () => brain.s.goHome())
+        return 'going home'
+      }
       const [x, y, z] = args.map(Number)
-      if (args.length !== 3 || ![x, y, z].every(Number.isFinite)) return 'usage: goto <x> <y> <z>'
+      if (args.length !== 3 || ![x, y, z].every(Number.isFinite)) return 'usage: goto <x> <y> <z>, or: goto home'
       brain.once(`going to ${x} ${y} ${z}`, () => brain.s.near({ x, y, z }, 2, 300000))
       return 'on my way'
     }

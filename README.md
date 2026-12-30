@@ -77,6 +77,7 @@ flowchart LR
 | Creeper, in a mine, carrying all the iron | added "do not hug creeper" |
 | Witch, far from home, looking for a snack | added "do not hug witch" |
 | Drowned, mining iron at the bottom of a lake | invented breathing |
+| Not a death: danced in seaweed for six minutes | learned that kelp is wet |
 | Cause unknown | he knew too much |
 | Not a death, just sad: trapped in its own bedroom by a closed door | invented doors |
 
@@ -115,7 +116,7 @@ a panel is too much gaming.
 | `get <item> [n]` | `get raw_iron 5`: you ask, it suffers |
 | `drop <item>` | throw matching items on the floor |
 | `come <player>`, `follow <player>` | walk to / follow a player it can see |
-| `goto <x> <y> <z>` | walk there |
+| `goto <x> <y> <z>`, `goto home` | walk there |
 | `deposit` | carry the loot to the home chest |
 | `home` | "this bed is my bed now" |
 | `/<command>` | any server command, as the bot's player: `/tp`, `/give`, `/time set day`. Whether it works depends on its rights. `/stop` stops the bot, not the server. You're welcome |

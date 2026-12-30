@@ -109,6 +109,10 @@ class Skills {
     this.doorBusy = 0
     bot.on('physicsTick', () => this.useDoors())
     m.liquidCost = 6 // prefer dry routes
+    // For the pathfinder seaweed is air, so it tries to walk through it and gets stuck
+    for (const n of ['kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'bubble_column']) {
+      if (this.data.blocksByName[n]) m.liquids.add(this.data.blocksByName[n].id)
+    }
     this.moves = m
     bot.pathfinder.setMovements(m)
     bot.pathfinder.thinkTimeout = 8000
@@ -300,12 +304,63 @@ class Skills {
 
   // ---------- movement ----------
   async goto (goal, ms = 60000) {
+    let last = this.bot.entity.position.clone()
+    let moved = Date.now()
+    let stuck = false
+    const watch = setInterval(() => {
+      if (!this.bot.entity) return
+      if (this.bot.targetDigBlock || this.bot.entity.position.distanceTo(last) > 1.5) {
+        last = this.bot.entity.position.clone()
+        moved = Date.now()
+      } else if (Date.now() - moved > 15000 && !stuck) {
+        stuck = true
+        this.bot.pathfinder.setGoal(null) // makes goto below fail
+      }
+    }, 1000)
     try {
       await this.guard(this.bot.pathfinder.goto(goal), ms)
     } catch (e) {
-      if (!(e instanceof Aborted)) this.halt()
-      throw e
+      if (e instanceof Aborted) throw e
+      this.halt()
+      if (stuck) await this.wriggle()
+      throw stuck ? new Error('got stuck on the way') : e
+    } finally {
+      clearInterval(watch)
     }
+  }
+
+  // Swim or hop a little to the side to get free
+  async wriggle () {
+    const { bot } = this
+    this.log(`stuck at ${bot.entity.position.floored()}, wriggling out`)
+    try {
+      await this.guard(bot.look(rand(-Math.PI, Math.PI), 0, true))
+      bot.setControlState('jump', true)
+      bot.setControlState('forward', true)
+      await this.wait(2500)
+    } finally {
+      bot.clearControlStates()
+    }
+  }
+
+  // Is there open water on top at these coordinates? Unknown places count as land
+  sea (x, z) {
+    const { minY, height } = this.bot.game
+    for (let y = minY + height - 1; y > minY; y--) {
+      const b = this.bot.blockAt(new Vec3(x, y, z), false)
+      if (!b) return false
+      if (!/^(air|cave_air|void_air)$/.test(b.name)) return /^(water|kelp|kelp_plant|seagrass|tall_seagrass|bubble_column|lily_pad)$/.test(b.name)
+    }
+    return false
+  }
+
+  // Turn the heading towards land, as little as possible
+  avoidSea (p, dist) {
+    const wet = a => [0.35, 0.7, 1].filter(k => this.sea(Math.round(p.x + Math.cos(a) * dist * k), Math.round(p.z + Math.sin(a) * dist * k))).length
+    const turns = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, Math.PI]
+    let best = 0
+    for (const t of turns) if (wet(this.heading + t) < wet(this.heading + best)) best = t
+    this.heading += best
   }
 
   near (pos, r = 1, ms) { return this.goto(new goals.GoalNear(pos.x, pos.y, pos.z, r), ms) }
@@ -336,6 +391,7 @@ class Skills {
       // We are as high as it gets, it must be a roof: walk on
     }
     this.heading += rand(-0.4, 0.4)
+    this.avoidSea(p, dist)
     const x = Math.round(p.x + Math.cos(this.heading) * dist)
     const z = Math.round(p.z + Math.sin(this.heading) * dist)
     this.log(`exploring towards ${x}, ${z}`)
